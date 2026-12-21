@@ -27,7 +27,12 @@ output/
 # Atlassian token cache
 .atlassian/
 # Claude Code per-project metadata
-.claude/
+# Claude Code project config.
+# agents/, skills/ and hooks/ are shared project tooling and ARE tracked --
+# they are how the 9-layer workflow is reproducible for anyone who clones this.
+# Only personal, machine-local settings stay out.
+.claude/settings.local.json
+.claude/*.local.json
 
 # Scratch JSON dumps from smoke testing
 extraction*.json

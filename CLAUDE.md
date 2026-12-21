@@ -14,6 +14,9 @@ security review and client approval first.
 
 - `README.md` — full architecture, the 9-layer framework, runtime + cost numbers,
   setup steps.
+- `STUDY.md` — Claude Certified Developer exam domains mapped onto this codebase.
+- `.claude/skills/` — the three project skills; prefer them over improvising a
+  workflow, because they carry the reasoning behind each step.
 
 ## Stack
 
@@ -59,6 +62,22 @@ src/
 output/                       # generated artifacts (gitignored)
 sample_transcript.txt         # demo input
 extraction.log
+
+evals/
+├── schemas.py                # validates the generator's output shape
+├── checks.py                 # deterministic structural checks (free, in CI)
+├── coverage.py               # AC traceability: the headline coverage metric
+├── judge.py                  # LLM-as-judge: scenario coverage + 4-axis rubric
+├── run_evals.py              # runner; --no-judge is free
+└── golden/                   # 3 golden cases, one with a deliberate AC conflict
+tests/                        # 41 offline tests, no API key needed
+
+.claude/
+├── agents/                   # 5 specialist reviewers (the council)
+├── skills/                   # requirements-to-coverage, test-suite-council,
+│                             #   generator-evals
+├── hooks/                    # block-secret-commit.sh (PreToolUse)
+└── settings.json
 ```
 
 MCP wiring: `.mcp.json`.
@@ -72,7 +91,9 @@ MCP wiring: `.mcp.json`.
 
 1. Read `README.md` if architecture/9-layer questions come up.
 2. If editing prompts: the 9-layer framework lives in `test_generator.py` — changes
-   there affect coverage quality; review carefully.
+   there affect coverage quality; review carefully. **Run the evals before and
+   after** (`python -m evals.run_evals --no-judge` is free) — never claim a prompt
+   improved without a before-and-after number.
 3. Test against `sample_transcript.txt` before touching live Jira.
 4. Remember: this is a **personal** portfolio project, not an enterprise tool.
 

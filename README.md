@@ -91,6 +91,54 @@ Output Excel includes a color-coded `Layer` column and an `AC Ref` column linkin
 
 ---
 
+## Does it actually work?
+
+A generator that produces 60 confident test cases is worthless if nobody has
+checked they are good ones. `evals/` scores the 9-layer generator against a golden
+set, and the cheap half runs in CI on every push:
+
+```bash
+python -m evals.run_evals --no-judge     # deterministic, free, seconds
+python -m evals.run_evals                # adds the LLM judge (costs money)
+python -m evals.run_evals --cases cancellation_policy_conflict --repeats 3
+```
+
+| Score | How | What it proves |
+| --- | --- | --- |
+| Structural issues | Deterministic | Ids, layers, steps, unexplained ambiguity flags, padding |
+| **AC coverage** | Deterministic | **% of AC lines with a test case tracing to them** — the headline number |
+| Phantom refs | Deterministic | Cases citing AC lines that do not exist |
+| Layer coverage | Deterministic | Required layers that produced nothing |
+| Scenario coverage | LLM judge | Whether each expected behaviour was genuinely tested |
+| Rubric | LLM judge | Specificity, correctness, non-duplication, layer fidelity |
+
+One golden case, `cancellation_policy_conflict`, contains a deliberate contradiction
+between two AC lines. It exists to check the generator flags the conflict under
+Layer 9 rather than quietly picking an answer — the failure mode this whole
+framework is built to prevent.
+
+CI runs the deterministic checks only: no API key, no cost.
+
+## Project tooling (`.claude/`)
+
+The workflow is reproducible for anyone who clones this, not just for whoever
+remembers the right prompt:
+
+- **`skills/requirements-to-coverage`** — the full transcript-to-attachment chain,
+  including the parts that decide output quality (number the AC lines, always fetch
+  the mockups, read Layer 9 first, measure before attaching).
+- **`skills/test-suite-council`** — convenes five specialist reviewers in parallel
+  and synthesizes one prioritized report.
+- **`skills/generator-evals`** — running and interpreting the harness above.
+- **`agents/`** — the five reviewers: coverage gaps, automation readiness,
+  accessibility (WCAG 2.2 AA), security, and ambiguity.
+- **`hooks/block-secret-commit.sh`** — refuses any commit that stages `.env`,
+  generated output or key material, by inspecting the staged tree rather than
+  trusting `.gitignore`.
+
+See [`STUDY.md`](./STUDY.md) for how this codebase maps onto the Claude Certified
+Developer exam domains.
+
 ## Quick start
 
 ```bash
