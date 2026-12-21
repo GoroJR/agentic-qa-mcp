@@ -1,0 +1,78 @@
+{
+  "id": "guest_profile_contact",
+  "title": "Guest profile contact details",
+  "source": "synthetic (hotel domain) - replace with a real public Jira ticket when available",
+  "acceptance_criteria": "User Story: As a guest, I want to save my contact details so that the hotel can reach me about my stay.\n\nAcceptance Criteria:\nAC1: The form has First Name, Last Name, Email, Phone, Country and Preferred Contact Method\nAC2: First Name, Last Name and Email are required; Phone is required only when Preferred Contact Method is \"Phone\" or \"SMS\"\nAC3: Email must match a valid email format and is limited to 254 characters\nAC4: Phone accepts digits, spaces, hyphens and a leading plus, 7 to 15 digits\nAC5: Selecting Country pre-fills the phone country code and cannot be edited directly\nAC6: Save is disabled until every required field is valid\nAC7: On successful save the form shows \"Contact details updated\" and the values persist after a page refresh\nAC8: Validation messages appear beneath the offending field and are announced to screen readers\n",
+  "required_layers": [
+    "UI",
+    "Field",
+    "Conditional",
+    "Action",
+    "Persistence",
+    "Integration",
+    "Accessibility"
+  ],
+  "min_cases": 25,
+  "expected_scenarios": [
+    {
+      "id": "S1",
+      "description": "All six fields render with correct labels and required markers"
+    },
+    {
+      "id": "S2",
+      "description": "Phone becomes required when Preferred Contact Method is Phone"
+    },
+    {
+      "id": "S3",
+      "description": "Phone becomes required when Preferred Contact Method is SMS"
+    },
+    {
+      "id": "S4",
+      "description": "Phone stays optional when Preferred Contact Method is Email"
+    },
+    {
+      "id": "S5",
+      "description": "Invalid email format is rejected with a message under the field"
+    },
+    {
+      "id": "S6",
+      "description": "Email accepts exactly 254 characters and rejects 255"
+    },
+    {
+      "id": "S7",
+      "description": "Phone rejects fewer than 7 digits and more than 15 digits"
+    },
+    {
+      "id": "S8",
+      "description": "Phone accepts a leading plus, spaces and hyphens"
+    },
+    {
+      "id": "S9",
+      "description": "Changing Country updates the phone country code"
+    },
+    {
+      "id": "S10",
+      "description": "The pre-filled country code cannot be edited directly"
+    },
+    {
+      "id": "S11",
+      "description": "Save stays disabled while any required field is invalid or empty"
+    },
+    {
+      "id": "S12",
+      "description": "Successful save shows the exact confirmation copy"
+    },
+    {
+      "id": "S13",
+      "description": "Saved values are still present after refreshing the page"
+    },
+    {
+      "id": "S14",
+      "description": "Validation messages are associated with their field for screen readers"
+    },
+    {
+      "id": "S15",
+      "description": "Save request payload carries all six field values"
+    }
+  ]
+}

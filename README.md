@@ -19,11 +19,11 @@ Claude autonomously chains 8 tools:
 1. `extract_ac_from_transcript` — parses the meeting transcript into a structured story (title, user story, ACs with confidence flags, open questions, implicit assumptions, ambiguity flags)
 2. `create_jira_ticket_from_extraction` — creates the live Jira ticket with full description + provenance labels (`type:story`, `source:transcript`, `generated:agentic-qa`)
 3. `fetch_jira_ticket_with_images` — pulls the new ticket and downloads any attached mockup images locally (PNG/JPG/GIF/WEBP), auto-resizing large ones to keep vision tokens bounded
-4. `generate_qa_test_cases` — calls Claude Sonnet 4.5 with the AC text **and the mockup images**, producing ~50–80 test cases across the 9-layer framework, with UI/Field tests grounded in what the screens actually show
+4. `generate_qa_test_cases` — calls Claude Sonnet 5.6 with the AC text **and the mockup images**, producing ~50–80 test cases across the 9-layer framework, with UI/Field tests grounded in what the screens actually show
 5. `export_test_cases` — writes a styled `.xlsx` (and optionally `.csv`) matching the standard QA delivery template
 6. `attach_to_jira` — uploads the Excel back to the ticket via the attachments API
 
-Total runtime: ~3 minutes. Cost: ~$0.05–0.10 per ticket with Sonnet 4.5 + vision.
+Total runtime: ~3 minutes. Cost: ~$0.05–0.10 per ticket with Sonnet 5.6 + vision.
 
 ---
 
@@ -75,7 +75,7 @@ Output Excel includes a color-coded `Layer` column and an `AC Ref` column linkin
                        ▼          ▼
                   ┌──────────┐   ┌────────────────────┐
                   │   Jira   │   │  Claude API        │
-                  │   API    │   │  (Sonnet 4.5 +     │
+                  │   API    │   │  (Sonnet 5.6 +     │
                   │          │   │   vision)          │
                   └──────────┘   └────────────────────┘
 ```
@@ -85,7 +85,7 @@ Output Excel includes a color-coded `Layer` column and an `AC Ref` column linkin
 ## Tech stack
 
 - **Python 3.13** + the official `mcp` SDK (FastMCP)
-- **Claude Sonnet 4.5** for AC extraction, test generation, and vision (swappable via `.env`)
+- **Claude Sonnet 5.6** for AC extraction, test generation, and vision (swappable via `.env`)
 - **Atlassian Cloud REST API v3** with API-token Basic Auth
 - `httpx` for HTTP, `openpyxl` for styled Excel output, `Pillow` for image resize, `python-dotenv` for secrets
 
@@ -106,7 +106,7 @@ ANTHROPIC_API_KEY=sk-ant-...
 ATLASSIAN_EMAIL=your-email@example.com
 ATLASSIAN_API_TOKEN=ATATT...
 ATLASSIAN_SITE=yoursite.atlassian.net
-CLAUDE_MODEL=claude-sonnet-4-5
+CLAUDE_MODEL=claude-sonnet-5-6
 DEFAULT_EXPORT_DIR=./output
 ```
 
@@ -134,7 +134,7 @@ A few real-world LLM/integration lessons baked into this code:
 - **Defensive JSON parsing** — even with explicit "no markdown fences" instructions, LLMs occasionally wrap their JSON output in code fences. The parser strips them before `json.loads()`.
 - **Caching the LLM output** — `generate_qa_test_cases` writes its result to a JSON file under `output/.cache/` so the export and attach tools downstream can reuse it without re-paying for another LLM call.
 - **Image resizing for vision token control** — attached mockups larger than 1568px on the long side are downsized in-place via Pillow before being base64-encoded as vision blocks. Keeps cost predictable on screenshot-heavy tickets.
-- **Model swappability** — `CLAUDE_MODEL` env var lets you swap between `claude-sonnet-4-5` (~$0.05/ticket, demo quality) and `claude-haiku-4-5` (~$0.001/ticket, prompt-tuning).
+- **Model swappability** — `CLAUDE_MODEL` env var lets you swap between `claude-sonnet-5-6` (~$0.05/ticket, demo quality) and `claude-haiku-5-5` (~$0.001/ticket, prompt-tuning).
 
 ---
 

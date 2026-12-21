@@ -33,3 +33,6 @@ output/
 extraction*.json
 jira_fields.json
 kan_project.json
+
+# Eval reports (regenerate with: python -m evals.run_evals)
+evals/results/

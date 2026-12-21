@@ -19,7 +19,7 @@ import mimetypes
 from anthropic import Anthropic
 
 
-DEFAULT_MODEL = "claude-sonnet-4-5"
+DEFAULT_MODEL = "claude-sonnet-5-6"
 
 
 # Hard cap on images per call to keep token cost bounded.
@@ -49,8 +49,8 @@ Think in 9 LAYERS. For every AC, walk through each layer and ask: "what test cas
     selections, switching modes, edge combinations.
 
   LAYER 5 - ACTION
-    Behavior on Save, Next, Save and Close, Apply, Cancel, Close X, View Rate
-    Plan, and any navigation button.
+    Behavior on every action control the AC or mockups expose: Save, Next,
+    Save and Close, Apply, Cancel, Close X, and any navigation button.
 
   LAYER 6 - PERSISTENCE
     Values remain when navigating away/back, saving/reopening, refreshing, or

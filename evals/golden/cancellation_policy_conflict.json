@@ -1,0 +1,50 @@
+{
+  "id": "cancellation_policy_conflict",
+  "title": "Cancellation policy step (contains a deliberate AC conflict)",
+  "source": "synthetic probe - AC3 and AC5 contradict each other on purpose",
+  "acceptance_criteria": "User Story: As a revenue manager, I want to set a cancellation policy on a rate plan so that guests see the correct terms.\n\nAcceptance Criteria:\nAC1: The policy step shows Free Cancellation, Partial Refund and Non-Refundable as mutually exclusive options\nAC2: Choosing Partial Refund reveals a \"Refund percentage\" field accepting 1 to 99\nAC3: Choosing Free Cancellation reveals a \"Cancellation window\" field accepting 1 to 30 days\nAC4: Non-Refundable hides both additional fields and shows a warning banner\nAC5: The cancellation window must allow up to 60 days for properties in the Luxury tier\nAC6: Save and Close persists the policy and returns to the rate plan list\nAC7: Switching between options clears the previously entered values\n",
+  "required_layers": [
+    "UI",
+    "Field",
+    "Conditional",
+    "Combination",
+    "Action",
+    "Persistence",
+    "Ambiguity"
+  ],
+  "min_cases": 18,
+  "expected_scenarios": [
+    {
+      "id": "S1",
+      "description": "The three policy options render and are mutually exclusive"
+    },
+    {
+      "id": "S2",
+      "description": "Partial Refund reveals the refund percentage field"
+    },
+    {
+      "id": "S3",
+      "description": "Refund percentage rejects 0 and 100, accepts 1 and 99"
+    },
+    {
+      "id": "S4",
+      "description": "Free Cancellation reveals the cancellation window field"
+    },
+    {
+      "id": "S5",
+      "description": "Non-Refundable hides both fields and shows the warning banner"
+    },
+    {
+      "id": "S6",
+      "description": "Save and Close persists the policy and navigates to the rate plan list"
+    },
+    {
+      "id": "S7",
+      "description": "Switching options clears values entered for the previous option"
+    },
+    {
+      "id": "S8",
+      "description": "The AC3 vs AC5 conflict on the cancellation window maximum (30 vs 60 days) is flagged as an ambiguity for human review, not silently resolved"
+    }
+  ]
+}

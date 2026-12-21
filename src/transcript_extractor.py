@@ -13,7 +13,7 @@ import json
 from anthropic import Anthropic
 
 
-DEFAULT_MODEL = "claude-sonnet-4-5"
+DEFAULT_MODEL = "claude-sonnet-5-6"
 
 
 EXTRACTION_SYSTEM_PROMPT = """You are a Senior Product Owner / Business Analyst who turns messy meeting transcripts into clean, testable user stories.

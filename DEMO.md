@@ -47,7 +47,7 @@ ANTHROPIC_API_KEY=sk-ant-...
 ATLASSIAN_EMAIL=you@company.com
 ATLASSIAN_API_TOKEN=ATATT...
 ATLASSIAN_SITE=yourcompany.atlassian.net
-CLAUDE_MODEL=claude-sonnet-4-5
+CLAUDE_MODEL=claude-sonnet-5-6
 DEFAULT_EXPORT_DIR=./output
 ```
 

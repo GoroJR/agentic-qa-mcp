@@ -2,7 +2,7 @@
   "mcpServers": {
     "agentic-qa": {
       "type": "stdio",
-      "command": "C:\\Python313\\python.exe",
+      "command": "python",
       "args": [
         "-m",
         "src.server"

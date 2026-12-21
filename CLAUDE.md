@@ -19,7 +19,7 @@ security review and client approval first.
 
 - Python (see `requirements.txt`).
 - FastMCP (official MCP SDK) over JSON-RPC / STDIO.
-- Claude Sonnet 4.5 + vision for AC extraction and vision-grounded test generation.
+- Claude Sonnet 5.6 + vision for AC extraction and vision-grounded test generation.
 - Atlassian Cloud REST API v3 for Jira.
 - Output: styled `.xlsx` (+ optional `.csv`) matching standard QA delivery template.
 - Cost: ~$0.05–0.10 per ticket.
@@ -34,7 +34,7 @@ security review and client approval first.
 4. `fetch_jira_ticket` — read a ticket.
 5. `fetch_jira_ticket_with_images` — read a ticket and download attached mockup
    images (PNG/JPG/GIF/WEBP), auto-resizing large ones to bound vision tokens.
-6. `generate_qa_test_cases` — Sonnet 4.5 + vision over AC text + mockups → test cases
+6. `generate_qa_test_cases` — Sonnet 5.6 + vision over AC text + mockups → test cases
    across the 9-layer framework, each tagged with `Layer` and `AC Ref` (or
    `Mockup-derived` if grounded in a UI element not in the AC).
 7. `export_test_cases` — write the styled `.xlsx` (and optional `.csv`).

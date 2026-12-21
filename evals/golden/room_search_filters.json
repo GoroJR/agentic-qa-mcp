@@ -1,0 +1,62 @@
+{
+  "id": "room_search_filters",
+  "title": "Filter room search results",
+  "source": "synthetic (hotel domain) - replace with a real public Jira ticket when available",
+  "acceptance_criteria": "User Story: As a guest, I want to filter room search results so that I only see rooms that suit me.\n\nAcceptance Criteria:\nAC1: The results page shows a filter panel with Bed Type, Price Range and Amenities\nAC2: Bed Type allows multiple selections (King, Queen, Twin)\nAC3: Price Range is a slider from $50 to $500 in $25 increments\nAC4: Selecting any filter re-queries results without a full page reload\nAC5: A \"Clear all\" control appears only when at least one filter is active\nAC6: Applied filters persist when the guest navigates to a room detail page and back\nAC7: When no rooms match, an empty state with the text \"No rooms match your filters\" is shown\n",
+  "required_layers": [
+    "UI",
+    "Field",
+    "Conditional",
+    "Combination",
+    "Action",
+    "Persistence",
+    "Integration"
+  ],
+  "min_cases": 22,
+  "expected_scenarios": [
+    {
+      "id": "S1",
+      "description": "Filter panel renders with all three filter groups visible"
+    },
+    {
+      "id": "S2",
+      "description": "Multiple bed types can be selected at once and results reflect the union"
+    },
+    {
+      "id": "S3",
+      "description": "Price slider enforces the $50 lower bound and $500 upper bound"
+    },
+    {
+      "id": "S4",
+      "description": "Price slider moves in $25 increments and rejects intermediate values"
+    },
+    {
+      "id": "S5",
+      "description": "Changing a filter triggers a background re-query, not a page reload"
+    },
+    {
+      "id": "S6",
+      "description": "Clear all is hidden with zero filters active and appears once one is applied"
+    },
+    {
+      "id": "S7",
+      "description": "Clear all resets every filter group and restores unfiltered results"
+    },
+    {
+      "id": "S8",
+      "description": "Filters survive navigating to room detail and returning via back"
+    },
+    {
+      "id": "S9",
+      "description": "Empty state with the exact copy appears when no rooms match"
+    },
+    {
+      "id": "S10",
+      "description": "Request payload contains the selected filter values and scoping"
+    },
+    {
+      "id": "S11",
+      "description": "Deselecting the last remaining filter hides Clear all again"
+    }
+  ]
+}
