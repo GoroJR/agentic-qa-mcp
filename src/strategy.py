@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import json
 import os
+import sys
 from typing import Literal, Optional
 
 from anthropic import Anthropic
@@ -307,3 +308,69 @@ def generate_strategy(
         raise RuntimeError(
             f"The model did not return valid JSON. Error: {e}\n\nRaw output:\n{raw_text[:2000]}"
         )
+
+
+# --------------------------------------------------------------------------
+# CLI: generate a strategy and check it, in one command.
+#
+#   python -m src.strategy --golden real_fineract_client_status_filter
+#   python -m src.strategy ticket.txt --suite suite.json --out strategy.json
+#
+# Costs one model call. The checks that follow it are free.
+# --------------------------------------------------------------------------
+
+def _main() -> int:
+    import argparse
+    from pathlib import Path
+
+    parser = argparse.ArgumentParser(
+        description="Generate a test strategy for a ticket and check it.",
+    )
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("ac_file", nargs="?", type=Path,
+                        help="File holding the numbered acceptance criteria.")
+    source.add_argument("--golden", help="A golden case id from evals/golden/ to use instead.")
+    parser.add_argument("--suite", type=Path, default=None,
+                        help="A generated suite, so each case is placed at a level.")
+    parser.add_argument("--model", default=None, help=f"Default: {DEFAULT_MODEL}")
+    parser.add_argument("--out", type=Path, default=None, help="Where to write the strategy JSON.")
+    args = parser.parse_args()
+
+    # Imported here so the module itself stays free of eval-harness dependencies.
+    from evals.strategy_checks import check_strategy
+    from evals.validate_strategy import render
+
+    if args.golden:
+        golden_path = Path(__file__).parent.parent / "evals" / "golden" / f"{args.golden}.json"
+        if not golden_path.exists():
+            available = sorted(p.stem for p in golden_path.parent.glob("*.json"))
+            print(f"No golden case '{args.golden}'. Available:", file=sys.stderr)
+            for name in available:
+                print(f"  {name}", file=sys.stderr)
+            return 2
+        ac_text = json.loads(golden_path.read_text(encoding="utf-8"))["acceptance_criteria"]
+    else:
+        ac_text = args.ac_file.read_text(encoding="utf-8")
+
+    suite = None
+    suite_ids = None
+    if args.suite:
+        data = json.loads(args.suite.read_text(encoding="utf-8"))
+        suite = data if isinstance(data, dict) else {"test_cases": data}
+        suite_ids = {tc.get("tc_id", "") for tc in suite.get("test_cases", []) if tc.get("tc_id")}
+
+    print(f"Generating a strategy with {args.model or DEFAULT_MODEL}...", file=sys.stderr)
+    raw = generate_strategy(ac_text, suite=suite, model=args.model)
+
+    out_path = args.out or Path("strategy.json")
+    out_path.write_text(json.dumps(raw, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    print(f"Wrote {out_path}\n", file=sys.stderr)
+
+    strategy = TestStrategy.model_validate(raw)
+    report = check_strategy(strategy, ac_text, suite_ids)
+    print(render(strategy, report))
+    return 0 if report.is_clean() else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(_main())

@@ -156,6 +156,19 @@ Silent failures carry a 1.5x multiplier. A 500 gets noticed in minutes; quietly
 returning the wrong rows reaches a report or another team's database first.
 That one weight is usually why the top-ranked criterion is not the obvious one.
 
+### Running it
+
+```bash
+# Against a bundled golden case - no files to prepare
+python -m src.strategy --golden real_fineract_client_status_filter
+
+# Against your own ticket, placing an existing suite
+python -m src.strategy ticket.txt --suite suite.json --out strategy.json
+```
+
+One model call. It generates, validates and prints the result, and exits
+non-zero when the strategy fails its own checks.
+
 ### It is checked the same way the test cases are
 
 ```bash

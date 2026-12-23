@@ -185,3 +185,71 @@ def test_ac_lines_handles_wrapped_criteria():
     wrapped = "AC1: a criterion that continues\n    onto a second line.\nAC2: another."
     assert "second line" in ac_lines(wrapped)["AC1"]
     assert ac_lines(wrapped)["AC2"] == "another."
+
+
+# ----------------------------------------------------------------- the CLI
+
+def test_cli_runs_end_to_end_with_the_model_stubbed(tmp_path, monkeypatch, capsys):
+    """Proves the CLI wiring - golden loading, validation, render, exit code -
+    without an API key. Only the model call is replaced."""
+    import json as _json
+
+    from src import strategy as strategy_module
+
+    lines = ac_lines(AC)
+    stub = {
+        "ticket_summary": "A ticket.",
+        "risks": [risk(r, lines[r]).model_dump() for r in ("AC1", "AC2", "AC3")],
+        "placements": [placement().model_dump()],
+        "blast_radius": [BlastRadiusQuestion(
+            question="Who else calls this?", why_it_matters=LONG).model_dump()],
+        "do_not_write": [DoNotWrite(
+            description="a UI test", reason="out_of_scope", covered_by="nothing").model_dump()],
+        "exit_criteria": ["All named tests pass."],
+    }
+    monkeypatch.setattr(strategy_module, "generate_strategy",
+                        lambda ac_text, suite=None, model=None: stub)
+
+    ac_file = tmp_path / "ticket.txt"
+    ac_file.write_text(AC, encoding="utf-8")
+    out_file = tmp_path / "strategy.json"
+    monkeypatch.setattr("sys.argv", ["strategy", str(ac_file), "--out", str(out_file)])
+
+    code = strategy_module._main()
+
+    assert code == 0, "a clean strategy must exit 0"
+    assert out_file.exists(), "the strategy was not written"
+    assert _json.loads(out_file.read_text())["ticket_summary"] == "A ticket."
+    out = capsys.readouterr().out
+    assert "RISK RANKING" in out
+    assert "CLEAN" in out
+
+
+def test_cli_exits_nonzero_when_the_strategy_is_not_clean(tmp_path, monkeypatch, capsys):
+    from src import strategy as strategy_module
+
+    lines = ac_lines(AC)
+    stub = {
+        "ticket_summary": "A ticket.",
+        # AC3 never judged, and AC9 invented.
+        "risks": [risk("AC1", lines["AC1"]).model_dump(),
+                  risk("AC2", lines["AC2"]).model_dump(),
+                  risk("AC9", "an invented criterion").model_dump()],
+        "placements": [placement().model_dump()],
+        "blast_radius": [BlastRadiusQuestion(
+            question="Who else calls this?", why_it_matters=LONG).model_dump()],
+        "do_not_write": [],
+        "exit_criteria": ["Done."],
+    }
+    monkeypatch.setattr(strategy_module, "generate_strategy",
+                        lambda ac_text, suite=None, model=None: stub)
+
+    ac_file = tmp_path / "ticket.txt"
+    ac_file.write_text(AC, encoding="utf-8")
+    monkeypatch.setattr("sys.argv",
+                        ["strategy", str(ac_file), "--out", str(tmp_path / "s.json")])
+
+    assert strategy_module._main() == 1
+    out = capsys.readouterr().out
+    assert "INVENTED AC" in out
+    assert "NOT CLEAN" in out
