@@ -130,6 +130,47 @@ python -m evals.run_evals --cases real_formbricks_account_settings --framework v
 Running one golden case under both is how you find out whether the split actually buys
 coverage, rather than assuming it does.
 
+## Ground truth: grading against what a real team accepted
+
+A golden case whose scenarios you wrote yourself is a closed loop — the examiner
+also wrote the syllabus. `evals/mine_ground_truth.py` breaks it.
+
+For a public project, the tests a team merged are the tests that team
+**accepted**: reviewed, running in CI, written by people solving the problem
+rather than demonstrating an AI. Apache commits carry the Jira key, so the
+implementing commit is findable in a local clone — no API token, no rate limit.
+
+```bash
+python -m evals.mine_ground_truth FINERACT-3195 --repo /path/to/fineract
+python -m evals.mine_ground_truth FINERACT-3195 --repo /path/to/fineract \
+    --ac ticket_ac.txt --out evals/golden/real_fineract_3195.json
+```
+
+It reports the commits, the test files they touched, **where those tests live**,
+and the test names themselves — which in Java are the richest intent statements
+in any ecosystem (`reversedSavingsTransactionMirrorsTheEntriesStoredForIt`).
+
+### What five real tickets showed
+
+| Ticket | Placement | Named tests |
+|---|---|---|
+| FINERACT-2938 | unit 89% · behaviour 7% · integration 2% | 127 |
+| FINERACT-2940 | unit 77% · integration 16% · behaviour 5% | 124 |
+| FINERACT-3195 | unit 87% · integration 12% | 64 |
+| FINERACT-2520 | unit 72% · behaviour 18% · integration 9% | 56 |
+| FINERACT-3214 | integration 100% | 2 |
+
+**72–89% unit, and no end-to-end tests at all.** That is not an opinion about
+the test pyramid; it is what Apache reviewers merged. Any placement advice that
+routes most work to e2e is contradicted by evidence rather than by preference.
+
+`.claude/agents/ground-truth-miner.md` drives the whole chain, including the
+three-way comparison that matters: what both found, what only the generator
+found (gap or padding?), and **what only the team tested** — the most valuable
+findings in the project, because they come from people who knew the system.
+
+---
+
 ## Test strategy, not just test cases
 
 A case list answers *"what could I test?"* and answers it exhaustively. That is
