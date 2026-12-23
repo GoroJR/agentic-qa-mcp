@@ -158,16 +158,23 @@ if (-not $SkipTests) {
 
 # ---------------------------------------------------------------- done
 Write-Host "`nSetup complete." -ForegroundColor Green
-$activate = if ($venvPython -like '*Scripts*') { '.venv\Scripts\Activate.ps1' } else { 'source .venv/bin/activate' }
+$activate = if ($venvPython -like '*Scripts*') {
+    ".venv\Scripts\Activate.ps1      (PowerShell)`n    .venv\Scripts\activate.bat      (cmd.exe)"
+} else {
+    'source .venv/bin/activate'
+}
+# Or skip activation entirely and call the virtualenv's interpreter directly,
+# which works from any shell: see the commands below.
+$runner = if ($venvPython -like '*Scripts*') { '.venv\Scripts\python.exe' } else { '.venv/bin/python' }
 Write-Host @"
 
 Activate the environment in this terminal:
     $activate
 
 Then, with a key in .env, run the generator against a real Apache Jira story:
-    python -m evals.run_evals --cases real_fineract_client_status_filter --framework v1 --no-judge
-    python -m evals.run_evals --cases real_fineract_client_status_filter --framework v2 --no-judge
+    $runner -m evals.run_evals --cases real_fineract_client_status_filter --framework v1 --no-judge
+    $runner -m evals.run_evals --cases real_fineract_client_status_filter --framework v2 --no-judge
 
 Validate one suite you already have, free and offline:
-    python -m evals.validate path\to\suite.json --ac path\to\ac.txt
+    $runner -m evals.validate path\to\suite.json --ac path\to\ac.txt
 "@ -ForegroundColor White
