@@ -21,7 +21,9 @@ from datetime import datetime
 from typing import Any
 
 from dotenv import load_dotenv
-from mcp.server.fastmcp import FastMCP
+# mcp 2.x renamed FastMCP to MCPServer. The decorator and run() surface is
+# unchanged, so this is an import and a constructor name, nothing more.
+from mcp.server.mcpserver import MCPServer
 
 # Local modules
 from src.jira_client import (
@@ -31,6 +33,8 @@ from src.jira_client import (
     create_issue,
 )
 from src.test_generator import generate_test_cases, count_by_layer
+from src.strategy import TestStrategy, generate_strategy
+from evals.strategy_checks import check_strategy
 from src.exporter import export_xlsx, export_csv, default_output_path
 from src.transcript_extractor import (
     extract_ac,
@@ -47,7 +51,7 @@ _CACHE_DIR = os.path.join(_PROJECT_ROOT, "output", ".cache")
 os.makedirs(_CACHE_DIR, exist_ok=True)
 
 
-mcp = FastMCP("agentic-qa")
+mcp = MCPServer("agentic-qa")
 
 
 def _log(msg: str) -> None:
@@ -137,6 +141,91 @@ def generate_qa_test_cases(
         "by_layer": {k: v for k, v in counts.items() if k != "total"},
         "cache_path": cache_path,
         "used_images": len(image_paths) if image_paths else 0,
+    }
+
+
+@mcp.tool()
+def generate_test_strategy(
+    ac_text: str,
+    ticket_key: str = "ad-hoc",
+    cache_path: str = "",
+) -> dict[str, Any]:
+    """
+    Produce a test STRATEGY for a ticket: risk-ranked acceptance criteria, the
+    level each test belongs at, blast-radius questions, what deliberately not
+    to test, and exit criteria.
+
+    This is not a longer list of test cases. generate_qa_test_cases answers
+    "what could I test here?"; this answers "what matters most, where does each
+    check belong, what else does this change touch, and when are we done?"
+
+    The model supplies the judgements (impact, likelihood, whether a failure is
+    silent). The risk SCORE and RANKING are computed in code, so they are
+    reproducible and auditable rather than a number the model felt like.
+
+    Args:
+        ac_text: Acceptance criteria text, with numbered AC lines. Typically
+                 the `description` from fetch_jira_ticket.
+        ticket_key: Tag for the cache filename. Defaults to "ad-hoc".
+        cache_path: Optional path to a cached test-case suite from
+                    generate_qa_test_cases. When given, each case is placed at
+                    a level and some are marked do-not-write.
+
+    Returns:
+        {
+          "ticket_summary": <str>,
+          "ranked_risks": [{"rank", "ac_ref", "score", "impact", ...}],
+          "top_risk": <str>,
+          "by_level": {...},
+          "automate": <int>,
+          "leave_manual": <int>,
+          "blast_radius_questions": <int>,
+          "do_not_write": <int>,
+          "assessment_rate": <float>,
+          "clean": <bool>,
+          "problems": [...],
+          "cache_path": <str>
+        }
+
+    `clean` is false when the strategy failed its own checks - an invented AC
+    number, a fabricated quote, a criterion never judged, everything routed to
+    e2e. Read `problems` before acting on a strategy that is not clean.
+    """
+    _log(f"generate_test_strategy(ticket_key={ticket_key}, suite={bool(cache_path)})")
+
+    suite = None
+    suite_ids = None
+    if cache_path:
+        with open(cache_path, "r", encoding="utf-8") as f:
+            suite = json.load(f)
+        suite_ids = {tc.get("tc_id", "") for tc in suite.get("test_cases", []) if tc.get("tc_id")}
+
+    raw = generate_strategy(ac_text, suite=suite)
+    strategy = TestStrategy.model_validate(raw)
+    report = check_strategy(strategy, ac_text, suite_ids)
+
+    saved = _save_cache(f"{ticket_key}-strategy", raw)
+
+    problems: list[str] = []
+    problems += [f"invented AC: {p}" for p in report.phantom_refs]
+    problems += [f"misquoted: {m}" for m in report.misquoted]
+    if report.unassessed_ac:
+        problems.append(f"never judged: {', '.join(report.unassessed_ac)}")
+    problems += report.issues
+
+    return {
+        "ticket_summary": strategy.ticket_summary,
+        "ranked_risks": report.ranked,
+        "top_risk": report.ranked[0]["ac_ref"] if report.ranked else "",
+        "by_level": report.automation.get("by_level", {}),
+        "automate": report.automation.get("automate", 0),
+        "leave_manual": report.automation.get("do_not_automate", 0),
+        "blast_radius_questions": len(strategy.blast_radius),
+        "do_not_write": len(strategy.do_not_write),
+        "assessment_rate": report.assessment_rate,
+        "clean": report.is_clean(),
+        "problems": problems,
+        "cache_path": saved,
     }
 
 

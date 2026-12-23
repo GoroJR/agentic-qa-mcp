@@ -130,6 +130,46 @@ python -m evals.run_evals --cases real_formbricks_account_settings --framework v
 Running one golden case under both is how you find out whether the split actually buys
 coverage, rather than assuming it does.
 
+## Test strategy, not just test cases
+
+A case list answers *"what could I test?"* and answers it exhaustively. That is
+useful and it is not what a senior QA hands a team. `generate_test_strategy`
+produces a different artifact:
+
+- **Risk-ranked criteria** — which acceptance criteria actually matter
+- **Placement** — the cheapest level that can detect each failure (static, unit,
+  component, contract, integration, e2e, exploratory) and whether to automate it
+- **Blast radius** — questions about the wider system that the ticket does not answer
+- **Do not write** — tests to skip, each naming what covers it instead
+- **Exit criteria** — when testing this feature is done
+
+### The model judges; the code scores
+
+The model supplies three judgements per criterion: impact, likelihood, and
+whether a failure would be **silent or loud**. The risk score and the ranking
+are computed from those in `src/strategy.py`, never by the model. Models are
+inconsistent at arithmetic and will rank 8 above 9; a deterministic score is
+reproducible between runs, auditable, and re-tunable without paying for
+generation again.
+
+Silent failures carry a 1.5x multiplier. A 500 gets noticed in minutes; quietly
+returning the wrong rows reaches a report or another team's database first.
+That one weight is usually why the top-ranked criterion is not the obvious one.
+
+### It is checked the same way the test cases are
+
+```bash
+python -m evals.validate_strategy strategy.json --ac ticket.txt
+```
+
+Free, offline, no API key. It catches an invented AC number, a **real AC number
+with a fabricated quote under it**, a criterion that was never judged, a
+rationale that is a label rather than a reason, a blast-radius entry that
+asserts instead of asking, and a strategy that routed everything to e2e instead
+of choosing. Exits non-zero when the strategy is not clean.
+
+---
+
 ## Validating a single suite
 
 The eval harness answers "is the generator good?". This answers the question you

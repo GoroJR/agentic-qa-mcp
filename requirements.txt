@@ -1,7 +1,9 @@
 anthropic>=0.101.0
 python-dotenv>=1.0.0
 httpx>=0.27.0
-mcp>=1.0.0
+# 2.x renamed FastMCP to MCPServer; src/server.py targets that API.
+# Unpinned, a fresh install pulled 2.x against v1 code and would not start.
+mcp>=2.0.0,<3
 openpyxl>=3.1.0
 pillow>=10.0.0
 pydantic>=2.0.0
