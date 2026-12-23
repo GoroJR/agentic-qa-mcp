@@ -112,10 +112,22 @@ python -m evals.run_evals --cases cancellation_policy_conflict --repeats 3
 | Scenario coverage | LLM judge | Whether each expected behaviour was genuinely tested |
 | Rubric | LLM judge | Specificity, correctness, non-duplication, layer fidelity |
 
-One golden case, `cancellation_policy_conflict`, contains a deliberate contradiction
-between two AC lines. It exists to check the generator flags the conflict under
-Layer 9 rather than quietly picking an answer — the failure mode this whole
-framework is built to prevent.
+The golden set is five cases, three synthetic and **two built from real projects**:
+
+- `real_twenty_email_templates` — acceptance criteria quoted verbatim from a closed
+  issue on `twentyhq/twenty`. Real tickets are vaguer than invented ones, which is
+  exactly what makes them worth testing against.
+- `real_formbricks_account_settings` — expected scenarios reverse-engineered from the
+  Playwright suite the Formbricks engineers actually merged, so the generator is
+  measured against what a working team really chose to test.
+- `cancellation_policy_conflict` — a deliberate contradiction between two AC lines,
+  to check the generator flags it under Layer 9 rather than quietly picking an answer.
+
+Add your own real case from any public issue:
+
+```bash
+python -m evals.fetch_github_issue https://github.com/owner/repo/issues/123
+```
 
 CI runs the deterministic checks only: no API key, no cost.
 

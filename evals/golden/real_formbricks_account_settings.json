@@ -1,0 +1,74 @@
+{
+  "id": "real_formbricks_account_settings",
+  "title": "Account settings: profile and notification preferences (real merged tests)",
+  "source": "REAL TESTS AS GROUND TRUTH. expected_scenarios are reverse-engineered from the Playwright suite the Formbricks engineers actually merged: apps/web/playwright/account-settings.spec.ts on the main branch of formbricks/formbricks, fetched 2026-12-23. Every scenario below corresponds to a real assertion in that file, so this case measures the generator against what a working team genuinely chose to test. NOTE: the acceptance_criteria text is RECONSTRUCTED from the product behaviour those tests assert — it is not a requirement document the team wrote. Treat the scenarios as authoritative and the AC wording as a faithful but secondhand description.",
+  "acceptance_criteria": "User Story: As a user, I want to manage my profile and notification preferences in account settings so that my details and alerts stay correct.\n\nAcceptance Criteria:\nAC1: The settings sidebar's back control returns the user to the workspace they came from\nAC2: Response alerts for a survey are off by default and can be switched on from the notifications page\nAC3: Changing a notification preference shows the confirmation \"Notification settings updated\" and the new state survives a page reload\nAC4: A user is auto-subscribed to the organisation's new surveys and can turn that off\nAC5: Changing one notification preference must not reset the others\nAC6: An alert can be turned off by following a link from the alert email, which opens the notifications page targeting that survey\nAC7: The profile page pre-fills the user's current full name, and saving a new name persists it\nAC8: Changing the email address requires the account password to be re-entered\nAC9: With email verification enabled, the stored address does not change until the verification link is opened; opening it shows \"Email changed successfully\"\nAC10: All notification switches are fully within the viewport on the notifications page\n",
+  "required_layers": [
+    "UI",
+    "Field",
+    "Conditional",
+    "Action",
+    "Persistence",
+    "Integration",
+    "Accessibility"
+  ],
+  "min_cases": 24,
+  "expected_scenarios": [
+    {
+      "id": "S1",
+      "description": "The back control returns to the workspace the user navigated in from, not a default or first workspace"
+    },
+    {
+      "id": "S2",
+      "description": "A survey's response alert switch is unchecked before the user turns it on"
+    },
+    {
+      "id": "S3",
+      "description": "Turning on a response alert shows the exact confirmation copy 'Notification settings updated'"
+    },
+    {
+      "id": "S4",
+      "description": "The alert switch stays checked after a page reload"
+    },
+    {
+      "id": "S5",
+      "description": "The alert preference is persisted in stored user data, not only reflected in the UI"
+    },
+    {
+      "id": "S6",
+      "description": "Auto-subscribe to the organisation's new surveys is on by default and can be turned off"
+    },
+    {
+      "id": "S7",
+      "description": "Changing a second notification preference preserves the first — a partial update, not a full overwrite"
+    },
+    {
+      "id": "S8",
+      "description": "Opening the notifications page via an alert-email deep link targeting a specific survey turns that alert off"
+    },
+    {
+      "id": "S9",
+      "description": "The full name field is pre-filled with the user's current name on load"
+    },
+    {
+      "id": "S10",
+      "description": "A renamed profile shows the new name after the page reloads and is persisted in stored data"
+    },
+    {
+      "id": "S11",
+      "description": "Changing the email address requires re-entering the account password"
+    },
+    {
+      "id": "S12",
+      "description": "The stored email address does NOT change when the change is requested — only a verification link is sent"
+    },
+    {
+      "id": "S13",
+      "description": "Opening the verification link changes the stored address and shows 'Email changed successfully'"
+    },
+    {
+      "id": "S14",
+      "description": "Every notification switch is fully inside the viewport rather than requiring a scroll to reach"
+    }
+  ]
+}

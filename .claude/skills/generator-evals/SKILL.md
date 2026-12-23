@@ -51,17 +51,60 @@ Three cases in `evals/golden/`, each with numbered AC, required layers, a minimu
 
 `cancellation_policy_conflict` is the one to watch. AC3 and AC5 contradict each other deliberately — the window is 1-30 days in one line and up to 60 in another. Scenario S8 asks whether the generator flagged that conflict in Layer 9 or quietly picked a number. A suite that scores well everywhere else and fails S8 has the failure mode this whole framework exists to prevent.
 
-## Adding golden cases
+## The golden set: synthetic vs real
 
-The current three are synthetic hotel-domain stories. Synthetic cases flatter the generator: they are cleanly written, internally consistent except where the conflict is deliberate, and nothing like a real ticket. **Real public Jira tickets are the upgrade that matters most** — Apache, MongoDB and Hyperledger all run public Jira with real stories, real attachments and real messiness.
+Five cases in `evals/golden/`, and the difference between them matters:
 
-To add one:
+**Synthetic** (`room_search_filters`, `guest_profile_contact`, `cancellation_policy_conflict`)
+— hotel-domain stories written for this harness. They are tidy, internally consistent,
+and useful for checking specific behaviours. `cancellation_policy_conflict` carries a
+deliberate contradiction: AC3 says the cancellation window is 1-30 days, AC5 says up to
+60. Scenario S8 asks whether the generator flagged that in Layer 9 or quietly picked a
+number. A suite that scores well everywhere else and fails S8 has exactly the failure
+mode this framework exists to prevent.
 
-1. Copy a real ticket's description into `acceptance_criteria`, renumbering the AC lines as `AC1:`, `AC2:`. Keep the awkward phrasing — that is the point.
-2. Write `expected_scenarios` as `S1`, `S2`, ... describing behaviours a good suite must test. Write them from the requirement, before looking at any generated output, or you will be grading the generator against itself.
+**Real requirement** (`real_twenty_email_templates`) — the acceptance criteria are
+quoted verbatim from a closed issue on `twentyhq/twenty`. Only the numbering was
+normalised. Real tickets are vaguer than synthetic ones, and that is the point: AC3
+says personalization variables are "replaced with each recipient's data" and never says
+what happens when a recipient has no value for that field. A generator that answers
+that question confidently is guessing.
+
+**Real tests as ground truth** (`real_formbricks_account_settings`) — the strongest
+case in the set. Its `expected_scenarios` are reverse-engineered from the Playwright
+suite the Formbricks engineers actually merged, so it measures the generator against
+what a working team really chose to test. Note what their tests cover that a generated
+suite usually misses: that changing one notification preference does not reset the
+others, and that the stored email address does *not* change until the verification link
+is opened. Its AC text is reconstructed from those tests rather than quoted from a
+requirements document — the scenarios are authoritative, the AC wording is secondhand.
+
+## Adding real cases
+
+```bash
+python -m evals.fetch_github_issue https://github.com/owner/repo/issues/123
+python -m evals.fetch_github_issue owner/repo#123 --id my_case
+```
+
+This pulls the issue, strips the issue-template comments, renumbers any acceptance
+criteria to `AC1..ACn`, records the provenance, and leaves `expected_scenarios` as a
+TODO. Then:
+
+1. Read the AC and fix anything the parser mangled — **keep the original awkward
+   wording**, because the awkwardness is what makes it a real test.
+2. **Write `expected_scenarios` from the requirement, before generating any suite.**
+   This is the one discipline the whole harness rests on. Writing them from generated
+   output grades the generator against itself, and every gap it has silently becomes a
+   gap in the golden case.
 3. Set `required_layers` and a realistic `min_cases`.
-4. Record where it came from in `source`.
-5. Run `python -m pytest tests/test_golden_set.py` — it checks the numbering and structure before you waste a generation run on a malformed file.
+4. `python -m pytest tests/test_golden_set.py`
+
+**The stronger variant**, when the project is open source: find the tests the team
+merged for that feature and write the scenarios from those. Public repositories ship
+their e2e suites — a source archive from `codeload.github.com` or a raw file from
+`raw.githubusercontent.com` gets you the spec files. Reverse-engineering scenarios from
+real merged tests is slower than writing them yourself and worth it, because you stop
+measuring the generator against your own imagination.
 
 ## CI
 

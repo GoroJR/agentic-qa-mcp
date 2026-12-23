@@ -1,0 +1,66 @@
+{
+  "id": "real_twenty_email_templates",
+  "title": "Save and reuse email templates (real requirement)",
+  "source": "REAL REQUIREMENT. twentyhq/twenty issue #28910, closed. https://github.com/twentyhq/twenty/issues/28910 — fetched 2026-12-23. Acceptance criteria quoted verbatim from the issue; only the AC numbering was normalised to AC1..AC4 so coverage is machine-checkable. expected_scenarios were written from the requirement by a QA reviewer, before running the generator.",
+  "acceptance_criteria": "User Story: As a user, I'd like to create and save reusable email templates so I can quickly send similar messages to multiple people without having to rewrite them each time.\n\nDesired behavior:\n- Create, edit, and save email templates.\n- Select a template when composing an email or sending to multiple recipients.\n- Personalize the message with contact fields, such as first and last name.\n- Review and edit the message before sending.\n\nAcceptance Criteria:\nAC1: Users can save an email as a template and give it a name.\nAC2: Saved templates are available for future sends.\nAC3: Personalization variables are replaced with each recipient's data.\nAC4: Users can review and edit the message before sending.\n",
+  "required_layers": [
+    "UI",
+    "Field",
+    "Conditional",
+    "Action",
+    "Persistence",
+    "Integration",
+    "Ambiguity"
+  ],
+  "min_cases": 20,
+  "expected_scenarios": [
+    {
+      "id": "S1",
+      "description": "An email being composed can be saved as a template with a name"
+    },
+    {
+      "id": "S2",
+      "description": "Template name validation: empty name, and a duplicate of an existing template name"
+    },
+    {
+      "id": "S3",
+      "description": "A saved template appears in the template list on a later, separate send"
+    },
+    {
+      "id": "S4",
+      "description": "Selecting a template populates the composer with its content"
+    },
+    {
+      "id": "S5",
+      "description": "An existing template can be edited and re-saved"
+    },
+    {
+      "id": "S6",
+      "description": "Personalization variables resolve to each recipient's own field data"
+    },
+    {
+      "id": "S7",
+      "description": "A multi-recipient send personalizes each message independently rather than reusing the first recipient's values"
+    },
+    {
+      "id": "S8",
+      "description": "Behaviour when a recipient has no value for a referenced personalization field is defined rather than guessed (AC3 does not say: blank, placeholder, or blocked send)"
+    },
+    {
+      "id": "S9",
+      "description": "The composed message can be edited after a template is applied and before sending"
+    },
+    {
+      "id": "S10",
+      "description": "Editing the message before sending does not modify the stored template"
+    },
+    {
+      "id": "S11",
+      "description": "Saved templates persist across sessions and reloads"
+    },
+    {
+      "id": "S12",
+      "description": "The send request carries the resolved per-recipient message body"
+    }
+  ]
+}
