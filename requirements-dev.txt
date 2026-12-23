@@ -1,0 +1,10 @@
+# Development and test dependencies. The runtime needs none of these.
+#
+#   pip install -r requirements.txt -r requirements-dev.txt
+#
+# scripts/setup.sh and scripts/setup.ps1 install both. CI used to install
+# pytest with a bare, undocumented "pip install pytest" line; this file is the
+# single place that says what the tests need.
+-r requirements.txt
+
+pytest>=8.0.0

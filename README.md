@@ -229,10 +229,38 @@ Developer exam domains.
 ```bash
 git clone https://github.com/GoroJR/agentic-qa-mcp.git
 cd agentic-qa-mcp
-pip install -r requirements.txt
 ```
 
-Create a `.env` in the project root:
+Then run the setup script for your platform. It finds a suitable Python, creates
+a virtualenv, installs everything, creates `.env` from the example, and proves
+the install by running the offline test suite. It is idempotent, so re-running
+it is safe, and it never overwrites an existing `.env`.
+
+**Windows**
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\setup.ps1
+```
+
+**macOS / Linux**
+
+```bash
+./scripts/setup.sh
+```
+
+Options: `-SkipTests` / `--no-tests` to skip verification, `-Force` / `--force`
+to rebuild the virtualenv.
+
+If the script reports no usable Python on Windows, a bare `python` there is
+often the Microsoft Store alias rather than an interpreter — it prints an advert
+and exits. Install Python from
+[python.org](https://www.python.org/downloads/windows/) with *Add python.exe to
+PATH* ticked, or turn the alias off under *Settings → Apps → Advanced app
+settings → App execution aliases*, then open a new terminal.
+
+### Credentials
+
+Setup creates `.env` from `.env.example`. Fill in the real values:
 
 ```
 ANTHROPIC_API_KEY=sk-ant-...
@@ -243,7 +271,14 @@ CLAUDE_MODEL=claude-sonnet-5-6
 DEFAULT_EXPORT_DIR=./output
 ```
 
-Get an Atlassian API token at: <https://id.atlassian.com/manage-profile/security/api-tokens>
+- Anthropic key: <https://platform.claude.com/settings/keys>
+- Atlassian token: <https://id.atlassian.com/manage-profile/security/api-tokens>
+
+Only `ANTHROPIC_API_KEY` is needed to run the evals; the Atlassian values are
+for the Jira tools. The setup script reports whether a key is set, still the
+placeholder, or empty — it never reads, prints or transmits the value, and the
+`.claude/hooks/block-secret-commit.sh` hook refuses any commit that stages
+`.env`.
 
 Register the MCP server with Claude Code (project scope):
 
