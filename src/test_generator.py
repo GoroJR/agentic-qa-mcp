@@ -127,12 +127,23 @@ def generate_test_cases(
         })
 
     client = Anthropic()
-    response = client.messages.create(
+    # Streaming, with room to work. Two reasons, both learned the hard way:
+    #
+    #  - A full layered suite is long output, and on current models the
+    #    thinking tokens count against max_tokens too. At 16000 a large
+    #    ticket can stop mid-object, which surfaces as "invalid JSON".
+    #  - The SDK needs streaming for a max_tokens this size, or a long
+    #    generation can trip the HTTP request timeout.
+    #
+    # get_final_message() assembles the whole response, so everything
+    # downstream sees the same Message object a non-streaming call returns.
+    with client.messages.stream(
         model=chosen_model,
-        max_tokens=16000,
+        max_tokens=32000,
         system=chosen_framework.system_prompt,
         messages=[{"role": "user", "content": user_content}],
-    )
+    ) as stream:
+        response = stream.get_final_message()
 
     raw_text = strip_code_fence(extract_text(response))
 
