@@ -139,6 +139,23 @@ the author's wording, including its awkwardness. Add numbering and nothing else.
 
 ## Reporting a comparison
 
+Run it rather than eyeballing it:
+
+```bash
+python -m evals.compare_to_ground_truth --golden <case_id> --suite <generated.json>
+```
+
+With no `--suite` it prints the baseline alone — the criteria the team covered,
+where their tests live, and any phantom test the PR claimed. Get that number
+before you generate anything; it is what the generator has to be measured
+against, and it costs nothing.
+
+Read the **UNCERTAIN** band yourself. It exists because token overlap cannot
+tell "optimistically updates the cache" from "shows a success toast" when both
+mention the status update. Scoring them as matched would inflate BOTH; dropping
+them would inflate TEAM ONLY. Neither is honest, so they are listed for a human.
+
+
 When asked to compare generated output against the mined truth, report three
 lists and resist the urge to pick a winner:
 

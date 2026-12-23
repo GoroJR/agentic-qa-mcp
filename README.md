@@ -197,6 +197,34 @@ AI-written and human-merged, which is real evidence about **what survives
 review** — and not evidence about what an expert writes unaided. The Fineract
 cases answer that second question; this one does not, and the case file says so.
 
+### Comparing your suite against theirs
+
+```bash
+# The baseline alone - what the team covered. No API key, no generation.
+python -m evals.compare_to_ground_truth --golden real_formbricks_survey_status_menu
+
+# The three lists, once you have generated output.
+python -m evals.compare_to_ground_truth --golden real_formbricks_survey_status_menu \
+    --suite output/suite.json
+```
+
+Three lists, and **the counts are not a score**:
+
+- **TEAM ONLY** — the generator missed it. The most valuable list, because every
+  entry came from someone who knew the system.
+- **GENERATOR ONLY** — judge each one. *Not automatically padding:* on the
+  Formbricks case six of nine criteria have no team test, so a case covering the
+  read-only gate is filling a real gap, not inventing work.
+- **BOTH** — the least interesting list and the one people quote.
+
+Matching is deterministic: token overlap after camelCase splitting and stopword
+removal, so `rejectsDifferentCurrency` can match a verbose prose case for free.
+Scores land in three bands, and the middle one is **reported rather than
+guessed** — in the demo run it correctly refused to pair *"optimistically
+updates the status in cache"* with *"the success toast appears"* at 0.43.
+
+---
+
 `.claude/agents/ground-truth-miner.md` drives the whole chain, including the
 three-way comparison that matters: what both found, what only the generator
 found (gap or padding?), and **what only the team tested** — the most valuable
