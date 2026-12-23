@@ -116,6 +116,10 @@ def judge_suite(
         raise JudgeError("Judge model refused the request.")
     if response.stop_reason == "max_tokens":
         raise JudgeError("Judge response hit max_tokens.")
+    if response.stop_reason == "schema_enforcement_failed":
+        # Current models return this (HTTP 200) when output never matched the
+        # schema. Discard it; a retry often succeeds.
+        raise JudgeError("Judge output did not satisfy the schema; retry.")
     if response.parsed_output is None:
         raise JudgeError("Judge response could not be parsed.")
 

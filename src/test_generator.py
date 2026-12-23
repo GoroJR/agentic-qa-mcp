@@ -24,6 +24,7 @@ import mimetypes
 from anthropic import Anthropic
 
 from src.frameworks import DEFAULT_FRAMEWORK, get_framework
+from src.response_text import extract_text, strip_code_fence
 
 
 DEFAULT_MODEL = "claude-sonnet-5-6"
@@ -133,11 +134,7 @@ def generate_test_cases(
         messages=[{"role": "user", "content": user_content}],
     )
 
-    raw_text = response.content[0].text.strip()
-
-    if raw_text.startswith("```"):
-        lines = raw_text.split("\n")
-        raw_text = "\n".join(lines[1:-1])
+    raw_text = strip_code_fence(extract_text(response))
 
     try:
         result = json.loads(raw_text)

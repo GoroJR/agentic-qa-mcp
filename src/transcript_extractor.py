@@ -11,6 +11,7 @@ import os
 import sys
 import json
 from anthropic import Anthropic
+from src.response_text import extract_text, strip_code_fence
 
 
 DEFAULT_MODEL = "claude-sonnet-5-6"
@@ -138,12 +139,7 @@ def extract_ac(transcript_text: str, model: str | None = None) -> dict:
         ],
     )
 
-    raw_text = response.content[0].text.strip()
-
-    # Defensive markdown-fence stripping (same lesson from v1/v2)
-    if raw_text.startswith("```"):
-        lines = raw_text.split("\n")
-        raw_text = "\n".join(lines[1:-1])
+    raw_text = strip_code_fence(extract_text(response))
 
     try:
         result = json.loads(raw_text)
@@ -199,11 +195,7 @@ def refine_ac(prior_extraction: dict, user_answers_text: str, model: str | None 
         messages=[{"role": "user", "content": user_msg}],
     )
 
-    raw_text = response.content[0].text.strip()
-
-    if raw_text.startswith("```"):
-        lines = raw_text.split("\n")
-        raw_text = "\n".join(lines[1:-1])
+    raw_text = strip_code_fence(extract_text(response))
 
     try:
         result = json.loads(raw_text)
