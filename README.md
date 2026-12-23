@@ -130,6 +130,39 @@ python -m evals.run_evals --cases real_formbricks_account_settings --framework v
 Running one golden case under both is how you find out whether the split actually buys
 coverage, rather than assuming it does.
 
+## Knowing what a run costs before you pay for it
+
+```bash
+python -m evals.estimate_cost --case real_formbricks_survey_status_menu
+python -m evals.estimate_cost --all --judge --strategy
+```
+
+With `ANTHROPIC_API_KEY` set it calls the **free** token-counting endpoint and
+input is exact. Without one it falls back to a stated chars-per-token ratio and
+labels every figure an estimate rather than pretending otherwise.
+
+| Run | Expected | Worst case |
+|---|---|---|
+| One case, v1 + v2 | **$0.13** | $0.53 |
+| One case + judge + strategy | $0.26 | $0.88 |
+| Whole golden set, v1 + v2 | $1.32 | $5.41 |
+| Whole set + judge + strategy | $2.24 | $7.83 |
+| Whole set + judge, on Opus | **$3.45** | **$12.91** |
+
+### Why the range is wide, and why that is the honest answer
+
+On `claude-sonnet-5-6` and `claude-opus-5-6` **thinking cannot be turned off,
+and thinking tokens are billed as output tokens.** The JSON suite you can read
+is the minority of the bill. An estimate built by counting the JSON is wrong by
+several times, so this tool models thinking explicitly at 0.8x to 4x the visible
+output and prints that assumption instead of burying it.
+
+Replace that band with a measurement after your first run —
+`response.usage.output_tokens` is the real number, and it is specific to your
+prompts and effort setting.
+
+---
+
 ## Ground truth: grading against what a real team accepted
 
 A golden case whose scenarios you wrote yourself is a closed loop — the examiner
