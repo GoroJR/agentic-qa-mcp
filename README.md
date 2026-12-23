@@ -236,10 +236,17 @@ cases answer that second question; this one does not, and the case file says so.
 # The baseline alone - what the team covered. No API key, no generation.
 python -m evals.compare_to_ground_truth --golden real_formbricks_survey_status_menu
 
-# The three lists, once you have generated output.
+# The three lists, straight from the report the evals just wrote.
+python -m evals.run_evals --cases real_formbricks_survey_status_menu --framework v2 --no-judge
 python -m evals.compare_to_ground_truth --golden real_formbricks_survey_status_menu \
-    --suite output/suite.json
+    --report latest --framework v2
 ```
+
+`--report latest` reads `evals/results/`, so there is no path to look up. It
+refuses rather than guesses: a failed run, a case the report does not hold, or a
+report written before suites were kept each get a message naming the problem,
+instead of comparing against an empty suite and reporting that the generator
+found nothing.
 
 Three lists, and **the counts are not a score**:
 

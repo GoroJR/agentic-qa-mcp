@@ -37,16 +37,24 @@ GOOD_OUTPUT = {"test_cases": [
 ]}
 
 
+class StubUsage:
+    """Stands in for the SDK's usage object, which the runner now records so a
+    real run reports what it cost instead of only what it was estimated to."""
+
+    input_tokens = 1500
+    output_tokens = 6000
+
+
 def stub_generator(output):
     def _generate(ac_text, model=None, **kwargs):
         if isinstance(output, Exception):
             raise output
-        return output
+        return output, StubUsage()
     return _generate
 
 
 def test_good_output_scores_cleanly(monkeypatch):
-    monkeypatch.setattr(run_evals, "generate_test_cases", stub_generator(GOOD_OUTPUT))
+    monkeypatch.setattr(run_evals, "generate_test_cases_with_usage", stub_generator(GOOD_OUTPUT))
     run = run_one(GOLDEN, None, use_judge=False, judge_model="x")
 
     assert "error" not in run
@@ -59,7 +67,7 @@ def test_good_output_scores_cleanly(monkeypatch):
 
 def test_partial_coverage_and_missing_layer_are_reported(monkeypatch):
     output = {"test_cases": [case("TC01", "UI", "AC1"), case("TC02", "UI", "AC1")]}
-    monkeypatch.setattr(run_evals, "generate_test_cases", stub_generator(output))
+    monkeypatch.setattr(run_evals, "generate_test_cases_with_usage", stub_generator(output))
     run = run_one(GOLDEN, None, use_judge=False, judge_model="x")
 
     assert run["ac_coverage"]["pct"] == pytest.approx(33.3, abs=0.1)
@@ -69,7 +77,7 @@ def test_partial_coverage_and_missing_layer_are_reported(monkeypatch):
 
 
 def test_generation_failure_is_recorded_not_raised(monkeypatch):
-    monkeypatch.setattr(run_evals, "generate_test_cases", stub_generator(RuntimeError("bad JSON")))
+    monkeypatch.setattr(run_evals, "generate_test_cases_with_usage", stub_generator(RuntimeError("bad JSON")))
     run = run_one(GOLDEN, None, use_judge=False, judge_model="x")
     assert run["error"].startswith("generation failed: RuntimeError")
 
@@ -77,7 +85,7 @@ def test_generation_failure_is_recorded_not_raised(monkeypatch):
 def test_schema_violation_is_recorded_not_raised(monkeypatch):
     bad = {"test_cases": [{"tc_id": "TC01", "layer": "UI", "name": "TC01 - x",
                            "steps": "1. a\n2. b", "expected": "e", "surprise": "field"}]}
-    monkeypatch.setattr(run_evals, "generate_test_cases", stub_generator(bad))
+    monkeypatch.setattr(run_evals, "generate_test_cases_with_usage", stub_generator(bad))
     run = run_one(GOLDEN, None, use_judge=False, judge_model="x")
     assert "did not match the suite schema" in run["error"]
     assert run["schema_errors"]
@@ -113,3 +121,25 @@ def test_markdown_table_renders_rows_and_errors():
     ], judged=False)
     assert "| ok |" in table
     assert "broken" in table
+
+
+def test_the_suite_and_the_generation_cost_are_kept_in_the_run(monkeypatch):
+    """Both used to be thrown away: the cases once the counts were taken, and
+    the generation tokens never recorded at all - so a report could not be
+    compared against ground truth and a run's real cost was unknowable."""
+    monkeypatch.setattr(run_evals, "generate_test_cases_with_usage",
+                        stub_generator(GOOD_OUTPUT))
+    run = run_evals.run_one(GOLDEN, "claude-sonnet-5-6", False, "", "v1")
+
+    assert "error" not in run
+    assert [c["tc_id"] for c in run["test_cases"]] == ["TC01", "TC02", "TC03"]
+    assert run["gen_tokens"] == {"input": 1500, "output": 6000}
+    # 1500 in at $2/MTok + 6000 out at $10/MTok
+    assert run["gen_cost_usd"] == pytest.approx(0.0630, abs=1e-6)
+
+
+def test_a_failed_generation_records_no_cost_rather_than_zero(monkeypatch):
+    monkeypatch.setattr(run_evals, "generate_test_cases_with_usage",
+                        stub_generator(RuntimeError("bad JSON")))
+    run = run_evals.run_one(GOLDEN, "claude-sonnet-5-6", False, "", "v1")
+    assert "gen_cost_usd" not in run, "a run that produced nothing must not claim a cost"

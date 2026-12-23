@@ -30,20 +30,10 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
+from evals.pricing import PRICES
+
 GOLDEN_DIR = Path(__file__).resolve().parent / "golden"
 
-# USD per million tokens. Update from the pricing page, not from memory.
-PRICES = {
-    "claude-sonnet-5-6": (2.00, 10.00),
-    "claude-sonnet-5-5": (2.00, 10.00),
-    "claude-opus-5-6": (4.00, 20.00),
-    "claude-opus-5-5": (4.00, 20.00),
-    "claude-haiku-5-5": (0.10, 0.50),
-}
-
-# Fallback only. Anthropic's tokenizer is not public, so this is a ratio
-# measured on English prose plus JSON, and it is not reliable to better than
-# about +/-15%. With a key, count_tokens replaces it entirely.
 CHARS_PER_TOKEN = 3.6
 
 # A generated case carries tc_id, layer, name, description, steps, expected,

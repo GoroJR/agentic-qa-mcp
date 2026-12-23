@@ -33,7 +33,7 @@ from evals.coverage import ac_coverage
 from evals.judge import JUDGE_MODEL, JudgeError, judge_suite, scenario_coverage
 from evals.schemas import TestSuite
 from src.frameworks import FRAMEWORKS, get_framework
-from src.test_generator import DEFAULT_MODEL, generate_test_cases
+from src.test_generator import DEFAULT_MODEL, generate_test_cases_with_usage
 
 GOLDEN_DIR = Path(__file__).parent / "golden"
 RESULTS_DIR = Path(__file__).parent / "results"
@@ -41,7 +41,9 @@ RESULTS_DIR = Path(__file__).parent / "results"
 # USD per 1M tokens (input, output). Deliberately empty: fill these in from the
 # current pricing page rather than trusting a number baked into the repo.
 # Unknown models report token counts with no cost rather than a wrong cost.
-PRICES: dict[str, tuple[float, float]] = {}
+# Imported, not redeclared: this was an empty dict, so cost_usd()
+# returned None for every model and no report ever carried a cost.
+from evals.pricing import PRICES
 
 
 def cost_usd(model: str, usage) -> float | None:
@@ -85,7 +87,7 @@ def run_one(
     run: dict = {"case_id": golden["id"], "framework": fw_id}
 
     try:
-        raw = generate_test_cases(
+        raw, gen_usage = generate_test_cases_with_usage(
             golden["acceptance_criteria"], model=generator_model, framework=fw_id
         )
     except Exception as e:  # generation is the thing under test; record, don't crash
@@ -107,6 +109,13 @@ def run_one(
     absent_layers = missing_layers(suite, required)
 
     run.update({
+        # The suite itself, so the run can be compared against mined ground
+        # truth afterwards. It used to be discarded once the counts were taken,
+        # which made every report unanalysable the moment it was written.
+        # evals/results/ is gitignored, so this costs nothing in the repository.
+        "test_cases": [tc.model_dump() for tc in suite.test_cases],
+        "gen_tokens": {"input": gen_usage.input_tokens, "output": gen_usage.output_tokens},
+        "gen_cost_usd": cost_usd(generator_model or DEFAULT_MODEL, gen_usage),
         "total_cases": len(suite.test_cases),
         "min_cases": golden["min_cases"],
         "meets_min_cases": len(suite.test_cases) >= golden["min_cases"],

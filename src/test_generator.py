@@ -59,13 +59,23 @@ def _read_image_as_block(path: str) -> dict:
     }
 
 
-def generate_test_cases(
+def generate_test_cases_with_usage(
     ac_text: str,
     image_paths: list[str] | None = None,
     model: str | None = None,
     framework: str | None = None,
-) -> dict:
-    """
+) -> tuple[dict, object]:
+    """Generate a suite AND return the token usage that produced it.
+
+    Generation was the only unmeasured call in the project: the judge recorded
+    its tokens and cost, the generator - the expensive half, because thinking
+    is billed as output and cannot be switched off on current models - recorded
+    nothing. So nobody could say what a run had actually cost, only what it was
+    estimated to cost.
+
+    generate_test_cases() below keeps the original dict-only contract, so the
+    MCP server and every other caller are untouched.
+
     Call Claude with a test design framework + optional UI mockups.
 
     Args:
@@ -168,6 +178,18 @@ def generate_test_cases(
         if not tc.get("tier"):
             tc["tier"] = chosen_framework.tier_of(tc.get("layer", "")) or ""
 
+    return result, response.usage
+
+
+def generate_test_cases(
+    ac_text: str,
+    image_paths: list[str] | None = None,
+    model: str | None = None,
+    framework: str | None = None,
+) -> dict:
+    """The suite alone. Unchanged contract - TestSuite forbids extra keys, so
+    usage cannot simply be bolted onto the returned dict."""
+    result, _usage = generate_test_cases_with_usage(ac_text, image_paths, model, framework)
     return result
 
 

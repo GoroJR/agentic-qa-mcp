@@ -148,3 +148,69 @@ def test_pipeline_provenance_is_surfaced_in_the_result():
 
 def test_handwritten_provenance_adds_no_note():
     assert compare(GOLDEN, None).provenance_note == ""
+
+
+# ------------------------------------------------------- reading an evals report
+
+def write_report(tmp_path, runs):
+    import json as _json
+    path = tmp_path / "evals-20261223-120000.json"
+    path.write_text(_json.dumps({"generated_at": "x", "runs": runs}), encoding="utf-8")
+    return path
+
+
+def test_a_suite_is_read_out_of_an_evals_report(tmp_path):
+    """run_evals writes a REPORT, not a bare suite, and the run is keyed on
+    case_id - verified against run_one rather than guessed."""
+    from evals.compare_to_ground_truth import suite_from_report
+
+    path = write_report(tmp_path, [
+        {"case_id": "demo", "framework": "v1",
+         "test_cases": [{"tc_id": "TC01", "description": "a"}]},
+        {"case_id": "demo", "framework": "v2",
+         "test_cases": [{"tc_id": "TC02", "description": "b"}, {"tc_id": "TC03", "description": "c"}]},
+    ])
+
+    v2 = suite_from_report(str(path), "demo", "v2")
+    assert [c["tc_id"] for c in v2["test_cases"]] == ["TC02", "TC03"]
+
+    v1 = suite_from_report(str(path), "demo", "v1")
+    assert [c["tc_id"] for c in v1["test_cases"]] == ["TC01"]
+
+
+def test_an_unknown_case_lists_what_the_report_does_hold(tmp_path, capsys):
+    from evals.compare_to_ground_truth import suite_from_report
+
+    path = write_report(tmp_path, [{"case_id": "other", "framework": "v1", "test_cases": [{}]}])
+    assert suite_from_report(str(path), "demo", None) is None
+    assert "other" in capsys.readouterr().err
+
+
+def test_a_failed_run_is_reported_rather_than_compared_as_empty(tmp_path, capsys):
+    from evals.compare_to_ground_truth import suite_from_report
+
+    path = write_report(tmp_path, [
+        {"case_id": "demo", "framework": "v1", "error": "generation failed: TimeoutError"},
+    ])
+    assert suite_from_report(str(path), "demo", None) is None
+    assert "generation failed" in capsys.readouterr().err
+
+
+def test_an_old_report_without_test_cases_says_to_re_run(tmp_path, capsys):
+    """Reports written before suites were retained must not silently compare
+    as an empty suite - that would read as 'the generator found nothing'."""
+    from evals.compare_to_ground_truth import suite_from_report
+
+    path = write_report(tmp_path, [{"case_id": "demo", "framework": "v1", "total_cases": 12}])
+    assert suite_from_report(str(path), "demo", None) is None
+    assert "re-run" in capsys.readouterr().err
+
+
+def test_a_missing_framework_names_the_ones_present(tmp_path, capsys):
+    from evals.compare_to_ground_truth import suite_from_report
+
+    path = write_report(tmp_path, [
+        {"case_id": "demo", "framework": "v1", "test_cases": [{"tc_id": "TC01", "description": "a"}]},
+    ])
+    assert suite_from_report(str(path), "demo", "v2") is None
+    assert "v1" in capsys.readouterr().err

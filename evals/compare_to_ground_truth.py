@@ -81,6 +81,61 @@ def overlap(left: str, right: str) -> float:
     return len(a & b) / min(len(a), len(b))
 
 
+RESULTS_DIR = Path(__file__).resolve().parent / "results"
+
+
+def suite_from_report(report_arg: str, golden_id: str, framework: str | None):
+    """Pull a generated suite straight out of an evals report.
+
+    run_evals writes a report, not a bare suite, so asking a user to point
+    --suite at it was wrong. 'latest' picks the newest report in
+    evals/results/, which is almost always the one they just produced.
+    """
+    if report_arg == "latest":
+        reports = sorted(RESULTS_DIR.glob("evals-*.json"))
+        if not reports:
+            print(f"No reports in {RESULTS_DIR}. Run the evals first.", file=sys.stderr)
+            return None
+        report_path = reports[-1]
+        print(f"Using {report_path.name}", file=sys.stderr)
+    else:
+        report_path = Path(report_arg)
+        if not report_path.exists():
+            print(f"No such report: {report_path}", file=sys.stderr)
+            return None
+
+    report = json.loads(report_path.read_text(encoding="utf-8"))
+    runs = [r for r in report.get("runs", []) if r.get("case_id") == golden_id]
+    if not runs:
+        seen = sorted({r.get("case_id", "?") for r in report.get("runs", [])})
+        print(f"{report_path.name} holds no run for '{golden_id}'. It has: {', '.join(seen)}",
+              file=sys.stderr)
+        return None
+
+    if framework:
+        narrowed = [r for r in runs if r.get("framework") == framework]
+        if not narrowed:
+            frameworks = sorted({r.get("framework", "?") for r in runs})
+            print(f"No '{framework}' run for {golden_id}. Present: {', '.join(frameworks)}",
+                  file=sys.stderr)
+            return None
+        runs = narrowed
+
+    run = runs[0]
+    if "error" in run:
+        print(f"That run failed and produced no suite: {run['error']}", file=sys.stderr)
+        return None
+    cases = run.get("test_cases")
+    if not cases:
+        print("That run has no test_cases. It predates them being kept - "
+              "re-run the evals to get a comparable report.", file=sys.stderr)
+        return None
+    if len(runs) > 1:
+        print(f"{len(runs)} runs matched; comparing the first "
+              f"(framework {run.get('framework', '?')}).", file=sys.stderr)
+    return {"test_cases": cases}
+
+
 @dataclass
 class Match:
     generated: str
@@ -272,6 +327,10 @@ def main() -> int:
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--golden", required=True, help="Golden case id in evals/golden/.")
     parser.add_argument("--suite", type=Path, default=None, help="A generated suite JSON.")
+    parser.add_argument("--report", default=None,
+                        help="An evals report from evals/results/, or 'latest'.")
+    parser.add_argument("--framework", default=None,
+                        help="With --report, which framework's run to compare.")
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args()
 
@@ -287,6 +346,10 @@ def main() -> int:
     if args.suite:
         data = json.loads(args.suite.read_text(encoding="utf-8"))
         suite = data if isinstance(data, dict) else {"test_cases": data}
+    elif args.report:
+        suite = suite_from_report(args.report, args.golden, args.framework)
+        if suite is None:
+            return 2
 
     result = compare(golden, suite)
 
