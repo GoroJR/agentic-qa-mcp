@@ -115,8 +115,13 @@ requirements document — the scenarios are authoritative, the AC wording is sec
 
 ```bash
 python -m evals.fetch_github_issue https://github.com/owner/repo/issues/123
-python -m evals.fetch_github_issue owner/repo#123 --id my_case
+python -m evals.fetch_jira_issue https://issues.apache.org/jira/browse/FINERACT-3568
+python -m evals.fetch_jira_issue PROJ-1 --base https://jira.example.com
 ```
+
+Apache runs a large public Jira with real stories written by working engineers, and this
+tool reads Jira - so an Apache ticket exercises the same input path a real user's ticket
+takes, markup and all. Hyperledger, MongoDB and Sonatype run public Jira too.
 
 This pulls the issue, strips the issue-template comments, renumbers any acceptance
 criteria to `AC1..ACn`, records the provenance, and leaves `expected_scenarios` as a

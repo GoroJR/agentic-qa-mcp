@@ -1,0 +1,99 @@
+{
+  "id": "real_fineract_client_status_filter",
+  "title": "Filter the client list by multiple lifecycle statuses (real Apache Jira story)",
+  "source": "REAL REQUIREMENT, REAL JIRA. Apache Fineract FINERACT-3568, type 'New Feature', status 'In Progress'. https://issues.apache.org/jira/browse/FINERACT-3568 - fetched 2026-12-23 from the public Apache Jira REST API. The user story and all seven acceptance criteria are quoted verbatim; only the AC numbering was added so coverage is machine-checkable, and Jira wiki markup was flattened to plain text. expected_scenarios were written from the requirement by a QA reviewer BEFORE any suite was generated. NOTE: this is an API-only story with no user interface, which is deliberate - it is the sharpest available test of whether v2's backend layers (Contract, ServerValidation, Authorization, DataIntegrity) earn their keep against v1's single Integration layer. v1's UI-oriented layers should produce little or nothing here, and a suite that invents interface test cases for an API endpoint is padding.",
+  "framework": "v1",
+  "acceptance_criteria": "User Story: As a Fineract API consumer, I want to retrieve clients whose lifecycle status matches any status I specify, so that I can page through one correctly counted list without merging results from separate requests.\n\nBackground: GET /v1/clients accepts one case-insensitive status name. To list both pending and active clients, I currently need to request each status separately or retrieve a broader list and filter it myself. Neither approach gives me one server-sorted page and a total for the combined selection.\n\nAcceptance Criteria:\nAC1: GET /v1/clients?status=pending,active returns clients whose status is pending or active. It excludes clients in every other status.\nAC2: Omitting status preserves the existing unfiltered behavior. Supplying a single status preserves the existing case-insensitive behavior.\nAC3: Status matching is case-insensitive for every value. Repeating a valid status does not duplicate clients or increase totalFilteredRecords.\nAC4: If any value is unrecognized, the entire request fails with a validation error that identifies the invalid value. For example, status=active,unknown does not silently return active clients.\nAC5: Other filters and access restrictions still apply. For example, staffId=42&status=pending,active returns only visible clients assigned to staff member 42 whose status is pending or active.\nAC6: Sorting and pagination apply to the combined result. Given one matching pending client and one matching active client, orderBy=id&sortOrder=ASC&limit=1 returns the lower-ID client at offset 0 and the other at offset 1. Both pages report totalFilteredRecords of 2.\nAC7: The published API contract retains status as an optional string and documents the comma-separated syntax. Existing SDK callers can continue passing a single string without changing their calls.\n",
+  "required_layers": [
+    "Field",
+    "Combination",
+    "Integration",
+    "Ambiguity"
+  ],
+  "required_layers_by_framework": {
+    "v1": [
+      "Field",
+      "Combination",
+      "Integration",
+      "Ambiguity"
+    ],
+    "v2": [
+      "Contract",
+      "ServerValidation",
+      "Authorization",
+      "DataIntegrity",
+      "Ambiguity"
+    ]
+  },
+  "min_cases": 18,
+  "expected_scenarios": [
+    {
+      "id": "S1",
+      "description": "status=pending,active returns clients in both statuses in one response"
+    },
+    {
+      "id": "S2",
+      "description": "A client in a third status (e.g. closed) is excluded from that same response"
+    },
+    {
+      "id": "S3",
+      "description": "Omitting status entirely returns the unfiltered list, unchanged from current behaviour"
+    },
+    {
+      "id": "S4",
+      "description": "A single status value still works and is still matched case-insensitively (regression against existing callers)"
+    },
+    {
+      "id": "S5",
+      "description": "Mixed-case values in a multi-status list match, e.g. status=PENDING,Active"
+    },
+    {
+      "id": "S6",
+      "description": "A repeated valid status (status=active,active) returns no duplicated clients"
+    },
+    {
+      "id": "S7",
+      "description": "A repeated valid status does not inflate totalFilteredRecords"
+    },
+    {
+      "id": "S8",
+      "description": "An unrecognized value fails the ENTIRE request rather than returning the valid subset: status=active,unknown returns no clients"
+    },
+    {
+      "id": "S9",
+      "description": "The validation error names the offending value, so the caller can tell which one was wrong"
+    },
+    {
+      "id": "S10",
+      "description": "A combined status filter composes with another filter: staffId=42&status=pending,active returns only staff 42's matching clients"
+    },
+    {
+      "id": "S11",
+      "description": "Access restrictions still apply to a multi-status request: clients the caller may not see are excluded even when their status matches"
+    },
+    {
+      "id": "S12",
+      "description": "Sorting applies across the combined result set, not within each status separately"
+    },
+    {
+      "id": "S13",
+      "description": "Pagination across the combined set: orderBy=id&sortOrder=ASC&limit=1 returns the lower-ID client at offset 0 and the other at offset 1"
+    },
+    {
+      "id": "S14",
+      "description": "totalFilteredRecords reports 2 on BOTH pages of that paginated result, not the page size"
+    },
+    {
+      "id": "S15",
+      "description": "The published API contract still declares status as an optional string, so existing SDK callers compile and run unchanged"
+    },
+    {
+      "id": "S16",
+      "description": "Malformed list syntax the AC never defines is flagged as an ambiguity rather than guessed: a trailing comma (status=active,), an empty element (status=active,,pending), or whitespace after a comma (status=active, pending)"
+    },
+    {
+      "id": "S17",
+      "description": "Whether the validation error reports only the first invalid value or all of them is flagged as unspecified rather than assumed"
+    }
+  ]
+}

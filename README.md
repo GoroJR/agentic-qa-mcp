@@ -189,10 +189,17 @@ The golden set is five cases, three synthetic and **two built from real projects
 - `cancellation_policy_conflict` — a deliberate contradiction between two AC lines,
   to check the generator flags it under Layer 9 rather than quietly picking an answer.
 
-Add your own real case from any public issue:
+- `real_fineract_client_status_filter` — a real Apache Jira story
+  ([FINERACT-3568](https://issues.apache.org/jira/browse/FINERACT-3568)), seven acceptance
+  criteria quoted verbatim. It is API-only by design: no user interface at all, which makes
+  it the sharpest test of whether v2's backend layers earn their keep against v1's single
+  `Integration` layer. A suite that invents interface cases for an API endpoint is padding.
+
+Add your own real case from any public issue or public Jira:
 
 ```bash
 python -m evals.fetch_github_issue https://github.com/owner/repo/issues/123
+python -m evals.fetch_jira_issue https://issues.apache.org/jira/browse/FINERACT-3568
 ```
 
 CI runs the deterministic checks only: no API key, no cost.
