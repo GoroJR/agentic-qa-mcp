@@ -99,8 +99,18 @@ def main() -> None:
         from evals.checks import structural_issues
         from evals.coverage import ac_coverage
         from evals.schemas import TestSuite
-    except Exception:
-        silent()
+    except Exception as exc:
+        # NOT silent. A checker that cannot run must say so: an empty result
+        # reads as "nothing wrong", which is the most misleading thing it could
+        # possibly report. This still exits 0 and blocks nothing.
+        report(
+            "AUTOMATIC CHECK DID NOT RUN - the suite is UNVERIFIED.\n"
+            f"  {type(exc).__name__}: {str(exc)[:200]}\n"
+            "  The hook ran on an interpreter without this project's dependencies.\n"
+            "  Install them, or point the hook at the project venv, then validate\n"
+            "  by hand: python -m evals.validate suite.json --ac-text \"AC1: ...\"\n"
+            "  Do not read this absence of findings as a clean suite."
+        )
 
     try:
         suite = TestSuite.from_result(raw)

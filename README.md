@@ -175,6 +175,21 @@ The validator does not block either. The tool has already run and the money is
 already spent, so refusing the result afterwards destroys output without
 recovering anything. It reports loudly and leaves the decision upstream.
 
+But it is **never silent**. The hooks import pydantic through
+`evals/schemas.py`, and a bare `python` on PATH is the system interpreter
+without this project's dependencies — so the wrappers try
+`.venv/Scripts/python.exe` and `.venv/bin/python` **before** PATH. When the
+checks cannot load anyway, the validator says so:
+
+```
+AUTOMATIC CHECK DID NOT RUN - the suite is UNVERIFIED.
+  ModuleNotFoundError: No module named 'pydantic'
+  Do not read this absence of findings as a clean suite.
+```
+
+An empty result reads as "nothing wrong", which is the most misleading thing a
+checker can report.
+
 And it says so every time: **these checks cover structure, traceability and
 coverage only.** A case that invents a requirement in fluent QA English with a
 real AC number attached passes all of them.

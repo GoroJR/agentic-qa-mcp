@@ -217,3 +217,77 @@ def test_the_existing_secret_hook_is_still_registered():
     settings = json.loads((HOOKS.parent / "settings.json").read_text(encoding="utf-8"))
     commands = [h["command"] for m in settings["hooks"]["PreToolUse"] for h in m["hooks"]]
     assert any("block-secret-commit.sh" in c for c in commands)
+
+
+# =============================================== interpreter and silence
+
+def test_the_validator_reports_when_it_cannot_run(tmp_path):
+    """The worst failure a checker can have is silence, because an empty result
+    reads as 'nothing wrong'. On an interpreter without this project's
+    dependencies the hook used to exit 0 printing nothing, so an invented AC
+    reference went unreported on a machine where the hook looked installed."""
+    bare = tmp_path / "venv"
+    subprocess.run([sys.executable, "-m", "venv", str(bare), "--without-pip"],
+                   check=True, capture_output=True)
+    interpreter = bare / ("Scripts/python.exe" if sys.platform == "win32" else "bin/python")
+    if not interpreter.exists():
+        pytest.skip("could not build a dependency-free interpreter here")
+    if subprocess.run([str(interpreter), "-c", "import pydantic"],
+                      capture_output=True).returncode == 0:
+        pytest.skip("that interpreter can see pydantic, so there is nothing to simulate")
+
+    result = subprocess.run(
+        [str(interpreter), str(POST)],
+        input=json.dumps({
+            "tool_input": {"ac_text": AC, "framework": "v1"},
+            "tool_response": {"test_cases": [case("TC01", "AC9")]},
+        }),
+        capture_output=True, text=True, timeout=60,
+    )
+    assert result.returncode == 0, "it must still not block"
+    assert result.stdout.strip(), "silence here is the bug"
+    context = json.loads(result.stdout)["hookSpecificOutput"]["additionalContext"]
+    assert "DID NOT RUN" in context
+    assert "UNVERIFIED" in context
+    assert "clean suite" in context
+
+
+@pytest.mark.parametrize("wrapper", ["estimate-generation-cost.sh",
+                                     "validate-generated-suite.sh"])
+def test_the_wrapper_prefers_the_project_venv_over_path(wrapper):
+    """The hooks import pydantic through evals/schemas.py, and a bare `python`
+    on PATH is the system interpreter without the project's dependencies."""
+    text = (HOOKS / wrapper).read_text(encoding="utf-8")
+    venv_at = text.index(".venv/bin/python")
+    path_at = text.index("command -v")
+    assert venv_at < path_at, "PATH must only be the fallback"
+    assert ".venv/Scripts/python.exe" in text, "Windows layout must be covered too"
+
+
+@pytest.mark.parametrize("wrapper", ["estimate-generation-cost.sh",
+                                     "validate-generated-suite.sh"])
+def test_the_wrapper_exits_zero_when_no_interpreter_exists(wrapper):
+    """A machine with no Python at all must still be able to generate."""
+    text = (HOOKS / wrapper).read_text(encoding="utf-8")
+    assert text.rstrip().endswith("exit 0")
+
+
+def test_the_wrappers_run_and_produce_the_same_json_as_the_scripts():
+    """Every other test invokes the .py directly; these are what Claude Code
+    actually executes, and an untested wrapper is an unfired hook."""
+    payload = {"tool_name": "mcp__agentic-qa__generate_qa_test_cases",
+               "tool_input": {"ac_text": AC, "framework": "v1"}}
+    direct = subprocess.run([sys.executable, str(PRE)], input=json.dumps(payload),
+                            capture_output=True, text=True, timeout=60)
+    viawrapper = subprocess.run([str(HOOKS / "estimate-generation-cost.sh")],
+                                input=json.dumps(payload),
+                                capture_output=True, text=True, timeout=60)
+    assert viawrapper.returncode == 0
+    assert json.loads(viawrapper.stdout) == json.loads(direct.stdout)
+
+
+def test_the_validator_names_a_command_that_actually_works():
+    """The fallback message used to give `python -m evals.validate output.json`,
+    which exits 2: --ac or --ac-text is required."""
+    text = POST.read_text(encoding="utf-8")
+    assert "--ac-text" in text or "--ac " in text
