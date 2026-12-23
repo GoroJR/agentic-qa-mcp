@@ -18,6 +18,26 @@
             "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/block-secret-commit.sh"
           }
         ]
+      },
+      {
+        "matcher": "mcp__.*__(generate_qa_test_cases|generate_test_strategy)",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/estimate-generation-cost.sh"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "mcp__.*__generate_qa_test_cases",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/validate-generated-suite.sh"
+          }
+        ]
       }
     ]
   }

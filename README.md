@@ -130,6 +130,57 @@ python -m evals.run_evals --cases real_formbricks_account_settings --framework v
 Running one golden case under both is how you find out whether the split actually buys
 coverage, rather than assuming it does.
 
+## Every generation is priced first and checked after
+
+Two hooks in `.claude/settings.json` make this automatic rather than something
+you remember to do.
+
+**Before** — `estimate-generation-cost.sh` prices the call from its actual
+acceptance criteria and returns `permissionDecision: "ask"`, so the confirmation
+prompt carries the number:
+
+```
+About to generate test cases (v2) on claude-sonnet-5-6.
+
+  acceptance criteria   3 line(s), ~2,001 input tokens
+  estimated cost        $0.049   (range $0.020 to $0.196)
+
+Thinking cannot be disabled on this model and is billed as output, so
+the range is wide and the JSON you get back is the minority of the bill.
+```
+
+**After** — `validate-generated-suite.sh` runs the structural and traceability
+checks on what came back and hands the findings to Claude in the same turn:
+
+```
+AUTOMATIC CHECK (v1, offline, no cost): 3 case(s) generated.
+  AC coverage: 50.0%
+  INVENTED AC REFERENCES:
+    - TC02 cites AC9
+  Those AC numbers are not in the requirement. Discard those cases.
+  No case cites: AC2
+  Cites no AC at all: TC03
+```
+
+### The rule both hooks follow
+
+**A hook must never cost you a generation.** A cost estimator that blocks work,
+or a validator that rejects a good suite because it could not parse the response
+shape, is worse than not having one. Every internal failure exits 0 and lets the
+normal permission flow continue; the only thing a broken estimator costs you is
+the estimate. Neither makes a network call, so neither adds latency or a failure
+mode to a call you are paying for.
+
+The validator does not block either. The tool has already run and the money is
+already spent, so refusing the result afterwards destroys output without
+recovering anything. It reports loudly and leaves the decision upstream.
+
+And it says so every time: **these checks cover structure, traceability and
+coverage only.** A case that invents a requirement in fluent QA English with a
+real AC number attached passes all of them.
+
+---
+
 ## Knowing what a run costs before you pay for it
 
 ```bash
