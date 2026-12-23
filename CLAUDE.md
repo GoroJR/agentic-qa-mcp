@@ -43,7 +43,18 @@ security review and client approval first.
 7. `export_test_cases` — write the styled `.xlsx` (and optional `.csv`).
 8. `attach_to_jira` — upload the Excel back to the ticket via attachments API.
 
-## The 9-layer framework (the core IP)
+## Frameworks (v1 default, v2 opt-in)
+
+`src/frameworks.py` holds the registry. `v1` is the original 9 layers and is the
+default; its prompt is snapshot-tested, so changing it deliberately means updating
+`tests/fixtures/v1_system_prompt.txt` too - and doing so invalidates comparison with
+every earlier eval report. `v2` is a 12-layer frontend/backend split with explicit
+Authorization, ServerValidation, DataIntegrity and SideEffects layers.
+
+Select per call: `generate_test_cases(ac, framework="v2")`, `--framework v2`, or the
+`QA_FRAMEWORK` env var. A golden case can pin its own.
+
+## The 9-layer framework (v1, the original core IP)
 
 UI · Field · Conditional Logic · Combination · Action · Persistence · Integration ·
 Accessibility/Automation · Ambiguity. The prompt's job is **not** to summarize AC —
@@ -68,9 +79,12 @@ evals/
 ├── checks.py                 # deterministic structural checks (free, in CI)
 ├── coverage.py               # AC traceability: the headline coverage metric
 ├── judge.py                  # LLM-as-judge: scenario coverage + 4-axis rubric
-├── run_evals.py              # runner; --no-judge is free
-└── golden/                   # 3 golden cases, one with a deliberate AC conflict
-tests/                        # 41 offline tests, no API key needed
+├── run_evals.py              # runner; --no-judge is free, --framework v1|v2
+├── validate.py               # validate ONE suite against its AC; free, instant
+├── fetch_github_issue.py     # turn a real public issue into a golden case
+└── golden/                   # 5 cases: 3 synthetic, 2 from real projects
+    └── sources/              # provenance + scenario-to-assertion mapping
+tests/                        # 79 offline tests, no API key needed
 
 .claude/
 ├── agents/                   # 5 specialist reviewers (the council)

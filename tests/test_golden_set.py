@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from evals.coverage import parse_ac_ids
-from evals.schemas import LAYERS
+from src.frameworks import FRAMEWORKS, get_framework
 
 GOLDEN_DIR = Path(__file__).resolve().parent.parent / "evals" / "golden"
 GOLDEN_FILES = sorted(GOLDEN_DIR.glob("*.json"))
@@ -36,8 +36,16 @@ def test_golden_case_is_well_formed(path):
         f"{path.name}: AC lines must be numbered AC1..AC{len(ac_ids)} with no gaps, got {ac_ids}"
     )
 
-    unknown = [layer for layer in case["required_layers"] if layer not in LAYERS]
-    assert not unknown, f"{path.name}: unknown required_layers {unknown}"
+    framework = get_framework(case.get("framework"))
+    unknown = [layer for layer in case["required_layers"] if layer not in framework.layer_names]
+    assert not unknown, f"{path.name}: unknown required_layers {unknown} for {framework.id}"
+
+    # A case may also pin required layers per framework, so it can be scored under
+    # both v1 and v2 without the layer names clashing.
+    for fw_id, layers in case.get("required_layers_by_framework", {}).items():
+        assert fw_id in FRAMEWORKS, f"{path.name}: unknown framework {fw_id!r}"
+        bad = [l for l in layers if l not in get_framework(fw_id).layer_names]
+        assert not bad, f"{path.name}: required_layers_by_framework[{fw_id}] has unknown {bad}"
 
     assert isinstance(case["min_cases"], int) and case["min_cases"] > 0
 

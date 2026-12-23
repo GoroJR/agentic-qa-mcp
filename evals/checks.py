@@ -1,5 +1,5 @@
 """
-Deterministic structural checks on a generated 9-layer suite.
+Deterministic structural checks on a generated suite.
 
 No LLM, no API key, no cost. These are the checks that run on every push:
 they catch the failure modes that make a suite unusable for a real QA team
@@ -13,7 +13,8 @@ Empty list means clean.
 import re
 from typing import List
 
-from evals.schemas import LAYERS, MOCKUP_DERIVED, PRIORITIES, TestCase, TestSuite
+from evals.schemas import MOCKUP_DERIVED, PRIORITIES, TIERS, TestCase, TestSuite
+from src.frameworks import Framework, get_framework
 
 TC_ID_PATTERN = re.compile(r"^TC(\d{2,})$")
 
@@ -29,15 +30,31 @@ def _numbered_steps(steps: str) -> List[str]:
     return [line for line in steps.splitlines() if STEP_PATTERN.match(line)]
 
 
-def _case_issues(case: TestCase) -> List[str]:
+def _case_issues(case: TestCase, framework: Framework) -> List[str]:
     issues: List[str] = []
     cid = case.tc_id or "<missing tc_id>"
+    known_layers = framework.layer_names
 
     if not TC_ID_PATTERN.match(case.tc_id):
         issues.append(f"{cid}: tc_id does not match TCnn format")
 
-    if case.layer not in LAYERS:
-        issues.append(f"{cid}: unknown layer {case.layer!r} (expected one of {', '.join(LAYERS)})")
+    if case.layer not in known_layers:
+        issues.append(
+            f"{cid}: unknown layer {case.layer!r} for framework {framework.id} "
+            f"(expected one of {', '.join(known_layers)})"
+        )
+    elif case.tier:
+        # A case that says Frontend while sitting on a backend layer is usually a
+        # frontend test wearing a backend label, which is how backend coverage
+        # gets overcounted.
+        expected_tier = framework.tier_of(case.layer)
+        if case.tier not in TIERS:
+            issues.append(f"{cid}: unknown tier {case.tier!r} (expected one of {', '.join(TIERS)})")
+        elif case.tier != expected_tier:
+            issues.append(
+                f"{cid}: tier {case.tier!r} does not match layer {case.layer!r}, "
+                f"which is {expected_tier}"
+            )
 
     if not case.name.strip():
         issues.append(f"{cid}: missing name")
@@ -70,8 +87,13 @@ def _case_issues(case: TestCase) -> List[str]:
     return issues
 
 
-def structural_issues(suite: TestSuite) -> List[str]:
-    """Return every structural problem in the suite; empty list means clean."""
+def structural_issues(suite: TestSuite, framework_id: str | None = None) -> List[str]:
+    """Return every structural problem in the suite; empty list means clean.
+
+    `framework_id` selects which layer names are legal. Defaults to v1.
+    """
+    framework = get_framework(framework_id)
+
     if not suite.test_cases:
         return ["suite contains no test cases"]
 
@@ -80,7 +102,7 @@ def structural_issues(suite: TestSuite) -> List[str]:
     seen_names: set[str] = set()
 
     for case in suite.test_cases:
-        issues.extend(_case_issues(case))
+        issues.extend(_case_issues(case, framework))
 
         if case.tc_id in seen_ids:
             issues.append(f"{case.tc_id}: duplicate tc_id")

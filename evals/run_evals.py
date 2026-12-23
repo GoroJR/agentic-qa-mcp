@@ -6,6 +6,7 @@ Usage (from repo root):
     python -m evals.run_evals --no-judge              # deterministic only, free
     python -m evals.run_evals --cases room_search_filters --repeats 3
     python -m evals.run_evals --generator-model claude-haiku-5-5
+    python -m evals.run_evals --framework v2 --no-judge   # the 12-layer split
 
 Writes a JSON report to evals/results/ and prints a markdown summary table.
 
@@ -31,6 +32,7 @@ from evals.checks import missing_layers, structural_issues
 from evals.coverage import ac_coverage
 from evals.judge import JUDGE_MODEL, JudgeError, judge_suite, scenario_coverage
 from evals.schemas import TestSuite
+from src.frameworks import FRAMEWORKS, get_framework
 from src.test_generator import DEFAULT_MODEL, generate_test_cases
 
 GOLDEN_DIR = Path(__file__).parent / "golden"
@@ -61,12 +63,31 @@ def load_golden(case_ids: list[str] | None = None) -> list[dict]:
     return cases
 
 
-def run_one(golden: dict, generator_model: str, use_judge: bool, judge_model: str) -> dict:
+def resolve_framework(golden: dict, cli_framework: str | None) -> str:
+    """CLI wins, then the golden case's own pin, then the default.
+
+    A golden case can pin a framework so it is always scored the same way; passing
+    --framework overrides that, which is how you compare v1 and v2 on identical input.
+    """
+    return (cli_framework or golden.get("framework") or "v1").lower()
+
+
+def run_one(
+    golden: dict,
+    generator_model: str,
+    use_judge: bool,
+    judge_model: str,
+    framework_id: str | None = None,
+) -> dict:
     """Generate and score a single suite. Never raises: failures are recorded."""
-    run: dict = {"case_id": golden["id"]}
+    fw_id = resolve_framework(golden, framework_id)
+    framework = get_framework(fw_id)
+    run: dict = {"case_id": golden["id"], "framework": fw_id}
 
     try:
-        raw = generate_test_cases(golden["acceptance_criteria"], model=generator_model)
+        raw = generate_test_cases(
+            golden["acceptance_criteria"], model=generator_model, framework=fw_id
+        )
     except Exception as e:  # generation is the thing under test; record, don't crash
         run["error"] = f"generation failed: {type(e).__name__}: {e}"
         return run
@@ -80,15 +101,17 @@ def run_one(golden: dict, generator_model: str, use_judge: bool, judge_model: st
         ]
         return run
 
-    issues = structural_issues(suite)
+    issues = structural_issues(suite, framework_id=fw_id)
     coverage = ac_coverage(golden["acceptance_criteria"], suite)
-    absent_layers = missing_layers(suite, golden["required_layers"])
+    required = golden.get("required_layers_by_framework", {}).get(fw_id, golden["required_layers"])
+    absent_layers = missing_layers(suite, required)
 
     run.update({
         "total_cases": len(suite.test_cases),
         "min_cases": golden["min_cases"],
         "meets_min_cases": len(suite.test_cases) >= golden["min_cases"],
-        "layer_counts": suite.layer_counts(),
+        "layer_counts": suite.layer_counts(fw_id),
+        "tier_counts": suite.tier_counts(fw_id),
         "missing_layers": absent_layers,
         "structural_issues": issues,
         "structural_issue_count": len(issues),
@@ -124,6 +147,7 @@ def aggregate(runs: list[dict]) -> dict:
     ac_pcts = [r["ac_coverage"]["pct"] for r in ok]
     row = {
         "case_id": ok[0]["case_id"],
+        "framework": ok[0].get("framework", "v1"),
         "runs": len(ok),
         "failed_runs": len(runs) - len(ok),
         "cases_mean": round(statistics.mean(values("total_cases")), 1),
@@ -133,6 +157,12 @@ def aggregate(runs: list[dict]) -> dict:
         "uncovered_ac": sorted({ac for r in ok for ac in r["ac_coverage"]["uncovered"]}),
         "missing_layers": sorted({layer for r in ok for layer in r["missing_layers"]}),
         "phantom_ref_runs": sum(1 for r in ok if r["ac_coverage"]["phantom_refs"]),
+        "backend_cases_mean": round(
+            statistics.mean(r.get("tier_counts", {}).get("Backend", 0) for r in ok), 1
+        ),
+        "frontend_cases_mean": round(
+            statistics.mean(r.get("tier_counts", {}).get("Frontend", 0) for r in ok), 1
+        ),
     }
 
     judged = [r for r in ok if "rubric" in r]
@@ -148,19 +178,22 @@ def aggregate(runs: list[dict]) -> dict:
 
 
 def markdown_table(rows: list[dict], judged: bool) -> str:
-    header = ["case", "runs", "cases", "AC cov %", "min AC %", "struct issues", "uncovered AC"]
+    header = ["case", "fw", "runs", "cases", "front/back", "AC cov %", "min AC %",
+              "struct issues", "uncovered AC"]
     if judged:
         header += ["scenario cov %", "rubric"]
     lines = ["| " + " | ".join(header) + " |", "|" + "|".join(["---"] * len(header)) + "|"]
 
     for row in rows:
         if "error" in row:
-            lines.append(f"| {row['case_id']} | - | - | - | - | {row['error']} | - |")
+            lines.append(f"| {row['case_id']} | - | - | - | - | - | - | {row['error']} | - |")
             continue
         cells = [
             row["case_id"],
+            row.get("framework", "v1"),
             str(row["runs"]),
             str(row["cases_mean"]),
+            f"{row.get('frontend_cases_mean', 0)}/{row.get('backend_cases_mean', 0)}",
             f"{row['ac_coverage_mean']}",
             f"{row['ac_coverage_min']}",
             str(row["structural_issues_mean"]),
@@ -178,6 +211,12 @@ def main() -> int:
     parser.add_argument("--repeats", type=int, default=1, help="Runs per case, for variance.")
     parser.add_argument("--generator-model", default=None, help=f"Default: {DEFAULT_MODEL} or CLAUDE_MODEL.")
     parser.add_argument("--judge-model", default=JUDGE_MODEL)
+    parser.add_argument(
+        "--framework",
+        default=None,
+        choices=sorted(FRAMEWORKS),
+        help="Test design framework. Default: the golden case's own, else v1.",
+    )
     parser.add_argument("--no-judge", action="store_true", help="Deterministic checks only. Free.")
     parser.add_argument("--out", default=None, help="Write the JSON report here.")
     args = parser.parse_args()
@@ -194,13 +233,17 @@ def main() -> int:
         for i in range(args.repeats):
             label = f"{golden['id']} ({i + 1}/{args.repeats})"
             print(f"[evals] generating {label}...", file=sys.stderr, flush=True)
-            run = run_one(golden, args.generator_model, use_judge, args.judge_model)
+            run = run_one(
+                golden, args.generator_model, use_judge, args.judge_model, args.framework
+            )
             run["repeat"] = i + 1
             if "error" in run:
                 print(f"[evals]   FAILED: {run['error']}", file=sys.stderr)
             else:
+                tiers = run.get("tier_counts", {})
                 print(
-                    f"[evals]   {run['total_cases']} cases, "
+                    f"[evals]   {run['total_cases']} cases "
+                    f"({tiers.get('Frontend', 0)} frontend / {tiers.get('Backend', 0)} backend), "
                     f"AC {run['ac_coverage']['pct']}%, "
                     f"{run['structural_issue_count']} structural issue(s)",
                     file=sys.stderr,
@@ -212,6 +255,7 @@ def main() -> int:
     report = {
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "generator_model": args.generator_model or DEFAULT_MODEL,
+        "framework": args.framework or "per golden case (default v1)",
         "judge_model": args.judge_model if use_judge else None,
         "repeats": args.repeats,
         "summary": rows,

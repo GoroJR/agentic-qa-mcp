@@ -91,6 +91,72 @@ Output Excel includes a color-coded `Layer` column and an `AC Ref` column linkin
 
 ---
 
+## Test design frameworks (v1 and v2)
+
+The framework - how many layers, and what each one forces you to ask - is now
+selected per run. Adding a third is a data change in `src/frameworks.py`, not a
+code change.
+
+| | `v1` (default) | `v2` |
+| --- | --- | --- |
+| Layers | 9 | 12 |
+| Backend coverage | one `Integration` layer | five layers |
+| Tiers | implicit | explicit `Frontend` / `Backend` / `Cross` |
+
+**`v1`** is the original 9-layer framework and is unchanged — a snapshot test asserts
+its prompt byte-for-byte, so results generated before frameworks were pluggable stay
+comparable.
+
+**`v2`** splits what runs in the browser from what runs on the server, because they
+fail independently. A test that fills a form and sees an error message proves the
+browser refused the input; it proves nothing about the server. Disable the JavaScript,
+replay the request, and the same product may accept it happily. Under v2 a rule
+enforced in both places is two test cases:
+
+- **Frontend** — Render, Input, Logic, Action, ClientState, Accessibility
+- **Backend** — Contract, ServerValidation, Authorization, DataIntegrity, SideEffects
+- **Cross** — Ambiguity
+
+`Authorization`, `ServerValidation` and `DataIntegrity` exist because a single
+`Integration` layer tends to swallow them. `DataIntegrity` in particular asks what an
+update does *not* change — the bug where saving one setting silently resets the others.
+
+```bash
+python -m evals.run_evals --framework v2 --no-judge
+python -m evals.run_evals --cases real_formbricks_account_settings --framework v1 --no-judge
+python -m evals.run_evals --cases real_formbricks_account_settings --framework v2 --no-judge
+```
+
+Running one golden case under both is how you find out whether the split actually buys
+coverage, rather than assuming it does.
+
+## Validating a single suite
+
+The eval harness answers "is the generator good?". This answers the question you
+have most days — **is this suite, for this ticket, fit to send?** No golden case, no
+API key, no cost:
+
+```bash
+python -m evals.validate output/PROJ-123.json --ac ticket.txt --framework v2
+```
+
+```
+Suite: 58 cases | framework v2 (12-layer frontend/backend split)
+Tiers: 41 frontend | 15 backend | 2 cross
+AC coverage: 86.0% (6/7)
+  Uncovered AC:   AC5
+  Invented refs:  TC44 cites AC9
+Layers with no cases: SideEffects
+
+Structural issues (1):
+  - TC31: tier 'Frontend' does not match layer 'ServerValidation', which is Backend
+```
+
+Exits non-zero when anything is wrong, so it can gate a script. If the AC lines are
+not numbered `AC1`, `AC2`, coverage reports **unknown** rather than zero — an
+unnumbered ticket is a traceability problem, not a coverage failure, and they deserve
+different answers.
+
 ## Does it actually work?
 
 A generator that produces 60 confident test cases is worthless if nobody has

@@ -62,5 +62,26 @@
       "id": "S12",
       "description": "The send request carries the resolved per-recipient message body"
     }
-  ]
+  ],
+  "required_layers_by_framework": {
+    "v1": [
+      "UI",
+      "Field",
+      "Conditional",
+      "Action",
+      "Persistence",
+      "Integration",
+      "Ambiguity"
+    ],
+    "v2": [
+      "Render",
+      "Input",
+      "Logic",
+      "Action",
+      "ClientState",
+      "Contract",
+      "DataIntegrity",
+      "Ambiguity"
+    ]
+  }
 }

@@ -1,7 +1,7 @@
 {
   "id": "real_formbricks_account_settings",
   "title": "Account settings: profile and notification preferences (real merged tests)",
-  "source": "REAL TESTS AS GROUND TRUTH. expected_scenarios are reverse-engineered from the Playwright suite the Formbricks engineers actually merged: apps/web/playwright/account-settings.spec.ts on the main branch of formbricks/formbricks, fetched 2026-12-23. Every scenario below corresponds to a real assertion in that file, so this case measures the generator against what a working team genuinely chose to test. NOTE: the acceptance_criteria text is RECONSTRUCTED from the product behaviour those tests assert — it is not a requirement document the team wrote. Treat the scenarios as authoritative and the AC wording as a faithful but secondhand description.",
+  "source": "REAL TESTS AS GROUND TRUTH. expected_scenarios are reverse-engineered from the Playwright suite the Formbricks engineers actually merged: apps/web/playwright/account-settings.spec.ts on the main branch of formbricks/formbricks, fetched 2026-12-23. Every scenario below corresponds to a real assertion in that file, so this case measures the generator against what a working team genuinely chose to test. NOTE: the acceptance_criteria text is RECONSTRUCTED from the product behaviour those tests assert — it is not a requirement document the team wrote. Treat the scenarios as authoritative and the AC wording as a faithful but secondhand description. Scenario-to-assertion mapping, file hash and re-fetch instructions are in evals/golden/sources/real_formbricks_account_settings.md.",
   "acceptance_criteria": "User Story: As a user, I want to manage my profile and notification preferences in account settings so that my details and alerts stay correct.\n\nAcceptance Criteria:\nAC1: The settings sidebar's back control returns the user to the workspace they came from\nAC2: Response alerts for a survey are off by default and can be switched on from the notifications page\nAC3: Changing a notification preference shows the confirmation \"Notification settings updated\" and the new state survives a page reload\nAC4: A user is auto-subscribed to the organisation's new surveys and can turn that off\nAC5: Changing one notification preference must not reset the others\nAC6: An alert can be turned off by following a link from the alert email, which opens the notifications page targeting that survey\nAC7: The profile page pre-fills the user's current full name, and saving a new name persists it\nAC8: Changing the email address requires the account password to be re-entered\nAC9: With email verification enabled, the stored address does not change until the verification link is opened; opening it shows \"Email changed successfully\"\nAC10: All notification switches are fully within the viewport on the notifications page\n",
   "required_layers": [
     "UI",
@@ -70,5 +70,27 @@
       "id": "S14",
       "description": "Every notification switch is fully inside the viewport rather than requiring a scroll to reach"
     }
-  ]
+  ],
+  "evidence": "evals/golden/sources/real_formbricks_account_settings.md",
+  "required_layers_by_framework": {
+    "v1": [
+      "UI",
+      "Field",
+      "Conditional",
+      "Action",
+      "Persistence",
+      "Integration",
+      "Accessibility"
+    ],
+    "v2": [
+      "Render",
+      "Input",
+      "Action",
+      "Accessibility",
+      "ServerValidation",
+      "Authorization",
+      "DataIntegrity",
+      "SideEffects"
+    ]
+  }
 }

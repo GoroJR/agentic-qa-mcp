@@ -5,11 +5,43 @@ description: "Run and interpret the eval harness that scores this repo's 9-layer
 
 # Generator evals
 
-The 9-layer generator makes a claim: 40-90 test cases, every AC line covered, ambiguity flagged rather than guessed. This harness is what turns that from a sentence in a README into a number you can defend in an interview or a client meeting.
+The generator makes a claim: 40-90 test cases, every AC line covered, ambiguity flagged rather than guessed. This harness is what turns that from a sentence in a README into a number you can defend in an interview or a client meeting.
 
 ## The rule this exists to enforce
 
 **Never claim the generator improved without a before and after.** Prompt changes are seductive: a new instruction reads better, the one output you eyeball looks better, and the change ships. Then AC coverage quietly drops four points because the model spent its attention elsewhere. Run the harness before the change, run it after, compare. If you did not measure it, say "I changed the prompt" rather than "I improved the prompt".
+
+## Two different questions
+
+**"Is this suite fit to send?"** - one suite, one ticket, right now:
+
+```bash
+python -m evals.validate output/PROJ-123.json --ac ticket.txt --framework v2
+```
+
+Free, instant, no golden case. Structural issues, AC coverage, the frontend/backend
+split, and a non-zero exit when anything is wrong. This is the one to reach for after
+generating a suite for a real ticket.
+
+**"Is the generator good?"** - the golden set, below.
+
+## Frameworks
+
+`v1` (9 layers) is the default and its prompt is snapshot-tested, so results stay
+comparable over time. `v2` splits frontend from backend across 12 layers, with its own
+Authorization, ServerValidation, DataIntegrity and SideEffects layers.
+
+Scoring the same golden case under both is the honest way to decide whether the split
+earns its extra cases:
+
+```bash
+python -m evals.run_evals --cases real_formbricks_account_settings --framework v1 --no-judge
+python -m evals.run_evals --cases real_formbricks_account_settings --framework v2 --no-judge
+```
+
+Compare AC coverage and the backend case count. If v2 produces more backend cases but
+the same AC coverage, it is finding depth v1 missed. If it produces more of everything
+and covers no more AC lines, it is padding.
 
 ## Running it
 
